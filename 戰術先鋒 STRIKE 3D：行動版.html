@@ -1,0 +1,2122 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>戰術先鋒 STRIKE 3D：行動版</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#070b14;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;touch-action:none}
+button{font-family:inherit;cursor:pointer;color:inherit;border:none;background:none;padding:0}
+.hidden{display:none!important}
+
+/* 分層 */
+#game-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1}
+#look-layer{position:fixed;inset:0;z-index:5;touch-action:none;display:none}
+#damage-vignette,#heal-vignette{position:fixed;inset:0;pointer-events:none;z-index:10;opacity:0;transition:opacity .2s ease-out}
+#damage-vignette{box-shadow:inset 0 0 100px rgba(239,68,68,.85)}
+#heal-vignette{box-shadow:inset 0 0 85px rgba(34,197,94,.65)}
+
+/* 狙擊鏡與準星 */
+#sniper-scope{position:fixed;inset:0;pointer-events:none;z-index:12;display:none;background:radial-gradient(circle at center,transparent 30%,rgba(0,0,0,.96) 31.8%,#000 100%)}
+.scope-h{position:absolute;top:50%;left:0;width:100%;height:1px;background:rgba(0,0,0,.85)}
+.scope-v{position:absolute;left:50%;top:0;height:100%;width:1px;background:rgba(0,0,0,.85)}
+.scope-dot{position:absolute;top:50%;left:50%;width:5px;height:5px;background:#ef4444;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 8px #ef4444}
+.scope-lbl{position:absolute;top:50%;left:50%;transform:translate(-50%,24px);font-size:11px;color:rgba(56,189,248,.85);font-family:monospace;letter-spacing:2px}
+
+#crosshair{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:14;display:none}
+.ch-line{position:absolute;background:rgba(0,242,254,.92);box-shadow:0 0 4px rgba(0,0,0,.85)}
+#ch-top{width:2px;height:9px;left:-1px;bottom:5px}
+#ch-bottom{width:2px;height:9px;left:-1px;top:5px}
+#ch-left{width:9px;height:2px;right:5px;top:-1px}
+#ch-right{width:9px;height:2px;left:5px;top:-1px}
+#ch-dot{position:absolute;width:3px;height:3px;background:#fff;border-radius:50%;left:-1.5px;top:-1.5px}
+
+#hitmarker{position:fixed;top:50%;left:50%;width:28px;height:28px;transform:translate(-50%,-50%) scale(.8);pointer-events:none;z-index:15;opacity:0;transition:opacity .1s,transform .08s}
+#hitmarker.active{opacity:1;transform:translate(-50%,-50%) scale(1.12)}
+#hitmarker svg{width:100%;height:100%}
+
+#reload-indicator{position:fixed;top:58%;left:50%;transform:translate(-50%,0);z-index:20;display:none;flex-direction:column;align-items:center;pointer-events:none}
+#reload-indicator.show{display:flex}
+.reload-txt{font-size:12px;font-weight:700;color:#fbbf24;margin-bottom:4px;letter-spacing:1px}
+.reload-track{width:112px;height:6px;background:rgba(15,23,42,.9);border:1px solid rgba(251,191,36,.55);border-radius:999px;overflow:hidden}
+#reload-bar{height:100%;width:0%;background:#fbbf24}
+
+/* 共用面板與按鈕 */
+.panel{background:rgba(13,20,36,.92);border:1px solid rgba(56,189,248,.3);box-shadow:0 10px 30px rgba(0,0,0,.55);border-radius:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;font-weight:800;font-size:13px;padding:10px 14px;transition:transform .1s ease,opacity .15s}
+.btn:active{transform:scale(.96)}
+.btn-primary{background:linear-gradient(135deg,#0284c7,#0369a1);border:1px solid rgba(56,189,248,.55);color:#fff}
+.btn-emerald{background:linear-gradient(135deg,#059669,#047857);border:1px solid rgba(52,211,153,.55);color:#fff}
+.btn-slate{background:rgba(30,41,59,.92);border:1px solid #475569;color:#e2e8f0}
+.btn-danger{background:rgba(127,29,29,.78);border:1px solid rgba(248,113,113,.55);color:#fecaca}
+.btn-full{width:100%}
+
+/* HUD */
+#hud{position:fixed;inset:0;z-index:20;pointer-events:none;display:none}
+.hud-top{position:fixed;top:0;left:0;right:0;display:flex;flex-direction:column;gap:6px;padding:calc(env(safe-area-inset-top,0px) + 8px) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));pointer-events:none}
+.hud-row-status{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;padding:6px 10px;border-radius:11px;font-size:11px;font-family:monospace;max-width:100%}
+.hud-row-status>span{white-space:nowrap}
+.hud-hp-wrap{display:flex;align-items:center;gap:5px;min-width:68px;flex:0 1 96px}
+.hp-track{flex:1;height:8px;background:#1e293b;border:1px solid #334155;border-radius:999px;overflow:hidden}
+#hud-hp-bar{height:100%;width:100%;background:linear-gradient(90deg,#10b981,#22d3ee);transition:width .15s}
+.hud-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-left:auto;pointer-events:none}
+.hud-btn{pointer-events:auto;touch-action:none;height:36px;min-width:36px;padding:0 10px;border-radius:10px;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;transition:transform .1s ease,background .15s}
+.hud-btn:active{transform:scale(.93)}
+.hud-icon-btn{width:36px;height:36px;padding:0;background:rgba(15,23,42,.86);border:1px solid #475569;color:#e2e8f0}
+.hud-icon-btn svg{width:18px;height:18px;display:block}
+#kill-feed{position:fixed;top:calc(var(--hud-top-bottom,96px) + 40px);right:max(10px,env(safe-area-inset-right));z-index:20;display:flex;flex-direction:column;align-items:flex-end;gap:5px;pointer-events:none}
+.kf-item{padding:4px 9px;border-radius:8px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:5px}
+
+#wave-banner{position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:22;padding:8px 18px;font-size:14px;font-weight:900;color:#67e8f9;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+
+.hud-weapon-bar{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));height:46px;display:flex;align-items:center;gap:6px;pointer-events:none}
+.wslot-btn{flex:1;height:44px;min-width:0;padding:0 4px;border-radius:11px;font-size:11px;font-weight:800;font-family:monospace;pointer-events:auto;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;border:1px solid #334155;background:rgba(15,23,42,.82);color:#cbd5e1}
+.wslot-btn.active{background:rgba(6,182,212,.42);border-color:#67e8f9;color:#fff;box-shadow:0 0 10px rgba(0,242,254,.4)}
+
+.hud-ammo-pill{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 58px);left:50%;transform:translateX(-50%);padding:3px 11px;border-radius:999px;background:rgba(7,11,20,.85);border:1px solid rgba(56,189,248,.35);font-size:11px;font-weight:800;font-family:monospace;color:#67e8f9;white-space:nowrap;pointer-events:none}
+
+.hud-bottom-deck{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 68px);left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
+#joystick-zone{position:relative;width:104px;height:104px;flex-shrink:0;pointer-events:auto;touch-action:none}
+#joystick-base{position:absolute;inset:7px;border-radius:50%;background:rgba(15,23,42,.45);border:2px solid rgba(56,189,248,.45);pointer-events:none}
+#joystick-knob{position:absolute;width:44px;height:44px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 35% 35%,#38bdf8,#0284c7);border:2px solid rgba(255,255,255,.8);pointer-events:none}
+#sprint-badge{position:absolute;top:-20px;left:50%;transform:translateX(-50%);padding:2px 7px;border-radius:6px;background:rgba(6,182,212,.9);font-size:10px;font-weight:900;color:#fff;white-space:nowrap;pointer-events:none}
+
+.hud-right-cluster{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0;pointer-events:none}
+.hud-right-row{display:flex;align-items:flex-end;gap:8px;pointer-events:none}
+.touch-btn{width:44px;height:44px;border-radius:50%;background:rgba(15,23,42,.78);border:1.5px solid rgba(148,163,184,.55);color:#f8fafc;font-size:11px;font-weight:800;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center}
+.touch-btn:active,.touch-btn.active{transform:scale(.92);background:rgba(14,165,233,.65);border-color:#00f2fe}
+#btn-fire{width:72px;height:72px;border-radius:50%;pointer-events:auto;touch-action:none;background:radial-gradient(circle at 35% 35%,rgba(244,63,94,.94),rgba(159,18,57,.94));border:2.5px solid rgba(255,228,230,.85);box-shadow:0 0 20px rgba(244,63,94,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:900}
+#btn-fire.active{transform:scale(.92);box-shadow:0 0 30px rgba(244,63,94,.85)}
+
+@media (orientation:landscape) and (min-width:600px){
+  .hud-top{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  .hud-weapon-bar{bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:50%;right:auto;transform:translateX(-50%);width:min(330px,calc(100vw - 340px))}
+  .hud-ammo-pill{bottom:calc(env(safe-area-inset-bottom,0px) + 62px)}
+  .hud-bottom-deck{bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
+  #joystick-zone{width:116px;height:116px}
+  #joystick-knob{width:50px;height:50px}
+  .touch-btn{width:50px;height:50px;font-size:12px}
+  #btn-fire{width:80px;height:80px}
+}
+
+/* 彈窗 */
+.modal-backdrop{position:fixed;inset:0;z-index:35;background:rgba(7,11,20,.86);display:none;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow-y:auto;touch-action:pan-y}
+.modal-backdrop.open{display:flex}
+.modal-box{width:100%;max-width:860px;padding:18px;margin:auto}
+.modal-sm{max-width:340px;text-align:center}
+.modal-md{max-width:440px}
+
+.menu-head{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid rgba(51,65,85,.85);padding-bottom:14px;margin-bottom:16px;flex-wrap:wrap}
+.menu-tag{display:inline-block;padding:2px 8px;border-radius:6px;background:rgba(6,182,212,.18);border:1px solid rgba(56,189,248,.4);color:#67e8f9;font-size:10px;font-weight:800;letter-spacing:1.5px;margin-bottom:4px}
+.menu-title{margin:0;font-size:20px;font-weight:900;color:#fff}
+.menu-title span{color:#38bdf8}
+.menu-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+.mode-grid{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:680px){.mode-grid{grid-template-columns:1fr 1fr;align-items:stretch}}
+.mode-card{background:rgba(15,23,42,.76);border:1px solid rgba(51,65,85,.9);border-radius:16px;padding:15px;display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+.mode-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.mode-head h2{margin:0;font-size:17px;font-weight:900;color:#fff}
+.mode-head p{margin:2px 0 0;font-size:12px;color:#94a3b8}
+.pill-count{padding:3px 9px;border-radius:999px;background:#1e293b;border:1px solid #475569;font-size:11px;font-weight:700;color:#67e8f9;white-space:nowrap}
+
+/* 統計格 */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat-tile{--ac:#38bdf8;background:rgba(11,17,28,.95);border:1px solid #334155;border-top:2px solid var(--ac);border-radius:11px;padding:9px 11px;min-width:0;display:flex;flex-direction:column;gap:5px}
+.stat-tile.hero{grid-column:span 2}
+.stat-tile.rec{border-color:#fbbf24}
+.stat-tile.v-wave{--ac:#38bdf8}.stat-tile.v-score{--ac:#f59e0b}.stat-tile.v-acc{--ac:#10b981}.stat-tile.v-hs{--ac:#fb923c}.stat-tile.v-bull{--ac:#fb7185}
+.tile-head{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.tile-lbl{font-size:12px;font-weight:700;color:#cbd5e1}
+.tile-sub{font-size:10px;color:#64748b}
+.tile-badge{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(245,158,11,.22);border:1px solid #fbbf24;color:#fcd34d}
+.tile-val{font-family:monospace;font-size:16px;font-weight:900;color:var(--ac);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile-val.res{font-size:24px}
+.stat-sep{color:#64748b;margin:0 2px}.stat-avg{color:#cbd5e1;font-weight:700}
+
+/* 設定開關 */
+.set-list{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+.set-row{display:flex;align-items:center;justify-content:space-between;background:rgba(15,23,42,.85);border:1px solid #334155;border-radius:11px;padding:10px 13px;font-size:13px;font-weight:700}
+.set-box{background:rgba(15,23,42,.85);border:1px solid #334155;border-radius:11px;padding:10px 13px;font-size:13px;font-weight:700}
+.set-box input[type=range]{width:100%;margin-top:6px;accent-color:#38bdf8}
+.toggle{position:relative;width:46px;height:26px;border-radius:999px;background:#334155;border:1px solid #475569;flex-shrink:0;transition:background .15s}
+.toggle.on{background:#0284c7;border-color:#38bdf8}
+.toggle::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.toggle.on::after{transform:translateX(20px)}
+
+/* 塗裝工坊 */
+.paint-modal-box{max-width:920px;padding:16px}
+.paint-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.paint-tab{padding:7px 12px;border-radius:10px;font-size:12px;font-weight:800;background:#1e293b;border:1px solid #475569;color:#cbd5e1}
+.paint-tab.active{background:#0284c7;border-color:#38bdf8;color:#fff}
+.paint-layout{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:740px){.paint-layout{grid-template-columns:1.35fr 1fr;align-items:start}}
+.paint-stage{background:#0b1120;border:1px solid #334155;border-radius:12px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.canvas-wrap{position:relative;width:100%;max-width:512px;background:#334155;border:2px solid #38bdf8;border-radius:8px;overflow:hidden;touch-action:none}
+#paint-canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+#guide-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.paint-controls{display:flex;flex-direction:column;gap:10px}
+.paint-sec{background:rgba(15,23,42,.82);border:1px solid #334155;border-radius:11px;padding:10px}
+.paint-sec-title{display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:#cbd5e1;margin-bottom:8px}
+.tool-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tool-btn,.size-btn{padding:7px 6px;border-radius:8px;font-size:12px;font-weight:800;background:#1e293b;border:1px solid #475569;color:#e2e8f0}
+.tool-btn.active,.size-btn.active{background:#0284c7;border-color:#38bdf8;color:#fff}
+.size-presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.swatch-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.swatch{height:28px;border-radius:7px;border:2px solid rgba(255,255,255,.22)}
+.swatch.active{border-color:#fff;box-shadow:0 0 0 2px #38bdf8;transform:scale(1.06)}
+.paint-action-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+</style>
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+<div id="look-layer"></div>
+<div id="damage-vignette"></div>
+<div id="heal-vignette"></div>
+
+<div id="sniper-scope">
+  <div class="scope-h"></div><div class="scope-v"></div><div class="scope-dot"></div>
+  <div class="scope-lbl">ZOOM 4.0X // AWP</div>
+</div>
+
+<div id="crosshair">
+  <div id="ch-top" class="ch-line"></div><div id="ch-bottom" class="ch-line"></div>
+  <div id="ch-left" class="ch-line"></div><div id="ch-right" class="ch-line"></div>
+  <div id="ch-dot"></div>
+</div>
+
+<div id="hitmarker">
+  <svg viewBox="0 0 32 32" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round">
+    <line x1="6" y1="6" x2="12" y2="12"/><line x1="26" y1="6" x2="20" y2="12"/>
+    <line x1="6" y1="26" x2="12" y2="20"/><line x1="26" y1="26" x2="20" y2="20"/>
+  </svg>
+</div>
+
+<div id="reload-indicator">
+  <div class="reload-txt">裝填彈藥中...</div>
+  <div class="reload-track"><div id="reload-bar"></div></div>
+</div>
+
+<div id="kill-feed"></div>
+<div id="wave-banner" class="panel">第 1 波敵軍來襲！</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-top">
+    <div class="panel hud-row-status">
+      <div id="hud-hp-wrap" class="hud-hp-wrap">
+        <div class="hp-track"><div id="hud-hp-bar"></div></div>
+        <span id="hud-hp-text" style="color:#34d399;font-weight:900;min-width:26px;text-align:right">100</span>
+      </div>
+      <span id="hud-wave-or-time" style="color:#67e8f9;font-weight:900">第 1 波</span>
+      <span style="color:#fbbf24;font-weight:800">分 <b id="hud-score">0</b></span>
+      <span style="color:#cbd5e1">命中 <b id="hud-acc" style="color:#34d399">0%</b></span>
+      <span style="color:#cbd5e1"><span id="hud-enemy-label">敵人</span> <b id="hud-enemies" style="color:#fb7185">0</b></span>
+    </div>
+    <div class="hud-row-actions">
+      <button id="btn-hud-autofire" type="button" class="hud-btn btn-emerald">AUTO:開</button>
+      <button id="btn-hud-fullscreen" type="button" class="hud-btn hud-icon-btn" title="全螢幕" aria-label="全螢幕">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/>
+          <line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>
+        </svg>
+      </button>
+      <button id="btn-hud-settings" type="button" class="hud-btn hud-icon-btn" title="設定" aria-label="設定">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+      <button id="btn-hud-pause" type="button" class="hud-btn hud-icon-btn" title="暫停" aria-label="暫停">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="6" y="4" width="4" height="16" rx="1"/>
+          <rect x="14" y="4" width="4" height="16" rx="1"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="hud-ammo-pill">彈藥 <span id="hud-ammo-inline" style="color:#fff">30/30</span></div>
+  <div id="hud-weapon-slots" class="hud-weapon-bar"></div>
+
+  <div class="hud-bottom-deck">
+    <div id="joystick-zone">
+      <div id="joystick-base"></div>
+      <div id="joystick-knob"></div>
+      <div id="sprint-badge" class="hidden">衝刺中</div>
+    </div>
+    <div class="hud-right-cluster">
+      <div class="hud-right-row">
+        <button id="btn-inspect" type="button" class="touch-btn">檢視</button>
+        <button id="btn-ads" type="button" class="touch-btn">開鏡</button>
+        <button id="btn-reload" type="button" class="touch-btn">換彈</button>
+      </div>
+      <div class="hud-right-row">
+        <button id="btn-jump" type="button" class="touch-btn">跳躍</button>
+        <button id="btn-fire" type="button">
+          <span style="font-size:12px;letter-spacing:1px">FIRE</span>
+          <span style="font-size:10px;opacity:.9">開火</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 主畫面 -->
+<div id="menu-modal" class="modal-backdrop open">
+  <div class="panel modal-box">
+    <div class="menu-head">
+      <div>
+        <div class="menu-tag">3D TACTICAL FPS // MOBILE</div>
+        <h1 class="menu-title">戰術先鋒 <span>STRIKE 3D：行動版</span></h1>
+      </div>
+      <div class="menu-actions">
+        <button id="btn-menu-paint" type="button" class="btn btn-primary">塗裝工坊</button>
+        <button id="btn-menu-fullscreen" type="button" class="btn btn-slate">全螢幕</button>
+        <button id="btn-menu-settings" type="button" class="btn btn-slate">設定</button>
+      </div>
+    </div>
+
+    <div id="engine-status" class="hidden" style="margin-bottom:12px;padding:8px 12px;border-radius:10px;background:rgba(245,158,11,.15);border:1px solid rgba(251,191,36,.45);color:#fcd34d;font-size:12px;font-weight:700;text-align:center">
+      正在初始化 3D 戰術引擎...
+    </div>
+
+    <div class="mode-grid">
+      <div class="mode-card">
+        <div>
+          <div class="mode-head">
+            <div><h2>波次生存</h2><p>抵禦多波敵軍機器人進攻</p></div>
+            <span id="menu-wave-count" class="pill-count">共 0 場</span>
+          </div>
+          <div id="menu-wave-stats" class="stat-grid"></div>
+        </div>
+        <button id="btn-start-survival" type="button" class="btn btn-primary btn-full">開始波次</button>
+      </div>
+
+      <div class="mode-card">
+        <div>
+          <div class="mode-head">
+            <div><h2>靶場練習</h2><p>60 秒水平廊道移動標靶挑戰</p></div>
+            <span id="menu-range-count" class="pill-count" style="color:#6ee7b7">共 0 場</span>
+          </div>
+          <div id="menu-range-stats" class="stat-grid"></div>
+        </div>
+        <button id="btn-start-range" type="button" class="btn btn-emerald btn-full">開始打靶</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 塗裝工坊視窗 -->
+<div id="paint-modal" class="modal-backdrop" style="z-index:42">
+  <div class="panel modal-box paint-modal-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #334155;padding-bottom:10px;margin-bottom:12px">
+      <h2 style="margin:0;font-size:18px;font-weight:900">塗裝工坊</h2>
+      <button id="btn-paint-close" type="button" class="btn btn-slate" style="padding:6px 11px">✕</button>
+    </div>
+
+    <div id="paint-tabs" class="paint-tabs"></div>
+
+    <div class="paint-layout">
+      <div class="paint-stage">
+        <div class="canvas-wrap">
+          <canvas id="paint-canvas" width="512" height="256"></canvas>
+          <canvas id="guide-canvas" width="512" height="256"></canvas>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;width:100%;max-width:512px;font-size:11px;color:#94a3b8">
+          <span id="paint-axis-hint">← 槍口　｜　槍托 →</span>
+          <button id="btn-paint-guide" type="button" class="btn btn-slate" style="padding:4px 10px;font-size:11px">輪廓提示：開</button>
+        </div>
+      </div>
+
+      <div class="paint-controls">
+        <div class="paint-sec">
+          <div class="paint-sec-title"><span>繪圖工具</span></div>
+          <div class="tool-row">
+            <button type="button" class="tool-btn active" data-tool="brush">畫筆</button>
+            <button type="button" class="tool-btn" data-tool="bucket">油漆桶</button>
+            <button type="button" class="tool-btn" data-tool="spray">噴槍</button>
+          </div>
+        </div>
+
+        <div class="paint-sec">
+          <div class="paint-sec-title"><span>筆刷粗細</span><span id="paint-size-val" style="color:#38bdf8;font-family:monospace">12px</span></div>
+          <input id="paint-size-slider" type="range" min="2" max="44" step="1" value="12" style="width:100%;accent-color:#38bdf8">
+          <div class="size-presets">
+            <button type="button" class="size-btn" data-size="4">細</button>
+            <button type="button" class="size-btn active" data-size="12">中</button>
+            <button type="button" class="size-btn" data-size="24">粗</button>
+            <button type="button" class="size-btn" data-size="40">特粗</button>
+          </div>
+        </div>
+
+        <div class="paint-sec">
+          <div class="paint-sec-title"><span>15 色精選色盤</span><span id="paint-color-name" style="color:#67e8f9">戰術紅</span></div>
+          <div id="paint-swatches" class="swatch-grid"></div>
+        </div>
+
+        <div class="paint-action-row">
+          <button id="btn-paint-undo" type="button" class="btn btn-slate" style="padding:8px 6px;font-size:12px">上一步</button>
+          <button id="btn-paint-redo" type="button" class="btn btn-slate" style="padding:8px 6px;font-size:12px">下一步</button>
+          <button id="btn-paint-clear" type="button" class="btn btn-danger" style="padding:8px 6px;font-size:12px">全部清除</button>
+        </div>
+
+        <button id="btn-paint-apply-all" type="button" class="btn btn-slate btn-full">套用到全部槍枝</button>
+        <button id="btn-paint-save" type="button" class="btn btn-emerald btn-full">儲存並套用</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 暫停選單 -->
+<div id="pause-modal" class="modal-backdrop">
+  <div class="panel modal-box modal-sm">
+    <h2 style="margin:0 0 4px;font-size:22px;font-weight:900">遊戲暫停</h2>
+    <p id="pause-reason" style="margin:0 0 18px;font-size:12px;color:#fcd34d;font-weight:700">手動暫停</p>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <button id="btn-pause-resume" type="button" class="btn btn-primary btn-full">繼續戰鬥</button>
+      <button id="btn-pause-restart" type="button" class="btn btn-slate btn-full">重新開始</button>
+      <button id="btn-pause-menu" type="button" class="btn btn-danger btn-full">返回主選單</button>
+    </div>
+  </div>
+</div>
+
+<!-- 設定選單 -->
+<div id="settings-modal" class="modal-backdrop" style="z-index:45">
+  <div class="panel modal-box modal-md">
+    <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #334155;padding-bottom:10px">
+      <h2 style="margin:0;font-size:18px;font-weight:900">系統設定</h2>
+      <button id="btn-settings-x" type="button" class="btn btn-slate" style="padding:6px 11px">✕</button>
+    </div>
+    <div class="set-list">
+      <div class="set-box">
+        <div style="display:flex;justify-content:space-between"><span>視角靈敏度</span><span id="set-sens-val" style="color:#38bdf8;font-family:monospace">1.0</span></div>
+        <input id="set-sens-slider" type="range" min="0.3" max="2.5" step="0.1" value="1.0">
+      </div>
+      <div class="set-row"><span>輔助瞄準</span><button id="set-aimassist" type="button" class="toggle on"></button></div>
+      <div class="set-row"><span>自動射擊</span><button id="set-autofire" type="button" class="toggle on"></button></div>
+      <div class="set-row"><span>反轉上下視角</span><button id="set-inverty" type="button" class="toggle"></button></div>
+      <div class="set-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span>音效開關</span><button id="set-sound" type="button" class="toggle on"></button></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8"><span>音效音量</span><span id="set-vol-val" style="color:#38bdf8;font-family:monospace">80%</span></div>
+        <input id="set-vol-slider" type="range" min="0" max="100" step="5" value="80">
+      </div>
+      <button id="btn-clear-stats" type="button" class="btn btn-danger btn-full">清除所有戰績紀錄</button>
+    </div>
+    <button id="btn-settings-done" type="button" class="btn btn-primary btn-full">完成</button>
+  </div>
+</div>
+
+<!-- 結算畫面 -->
+<div id="gameover-modal" class="modal-backdrop">
+  <div class="panel modal-box modal-md" style="text-align:center">
+    <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:4px">
+      <h2 id="gameover-title" style="margin:0;font-size:22px;font-weight:900">戰鬥結算</h2>
+      <span id="gameover-record-badge" class="tile-badge hidden">新紀錄</span>
+    </div>
+    <p style="margin:0 0 16px;font-size:12px;color:#94a3b8">本次作戰成績</p>
+    <div id="gameover-grid" class="stat-grid" style="text-align:left;margin-bottom:18px"></div>
+    <div style="display:flex;gap:10px">
+      <button id="btn-gameover-retry" type="button" class="btn btn-primary" style="flex:1">再玩一次</button>
+      <button id="btn-gameover-menu" type="button" class="btn btn-slate" style="flex:1">返回主選單</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+// ==================== 1. 工具與 SafeStorage ====================
+const $ = (id) => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+const SafeStorage = (() => {
+  const mem = {};
+  let ok = false;
+  try {
+    const k = '__strike3d_chk__';
+    window.localStorage.setItem(k, '1');
+    window.localStorage.removeItem(k);
+    ok = true;
+  } catch (_) { ok = false; }
+  return {
+    get(k){ try { return ok ? window.localStorage.getItem(k) : (mem[k] ?? null); } catch(_){ return mem[k] ?? null; } },
+    set(k,v){ mem[k] = String(v); if(ok){ try { window.localStorage.setItem(k, String(v)); } catch(_){} } },
+    remove(k){ delete mem[k]; if(ok){ try { window.localStorage.removeItem(k); } catch(_){} } }
+  };
+})();
+
+const SETTINGS_KEY = 'strike3d_mobile_settings_v6';
+const STATS_KEY = 'strike3d_mobile_stats_v6';
+const PAINT_KEY = 'strike3d_mobile_paint_v6';
+const BASE_PAINT_COLOR = '#334155';
+
+const DEFAULT_SETTINGS = { sensitivity: 1.0, aimAssist: true, autoFire: true, invertY: false, soundOn: true, volume: 80 };
+let settings = (() => {
+  try { const r = SafeStorage.get(SETTINGS_KEY); return r ? { ...DEFAULT_SETTINGS, ...JSON.parse(r) } : { ...DEFAULT_SETTINGS }; }
+  catch(_) { return { ...DEFAULT_SETTINGS }; }
+})();
+function saveSettings(){ try { SafeStorage.set(SETTINGS_KEY, JSON.stringify(settings)); } catch(_){} }
+
+// ==================== 2. 武器與 1:1 數學投影 ====================
+const WEAPONS = [
+  { id:'m4a1', name:'M4A1 突擊步槍', shortName:'M4A1', damage:28, fireRate:0.105, magSize:30, reloadTime:1.65, spread:0.015, adsSpread:0.004, pellets:1, auto:true, recoilKick:0.055, recoilPitch:0.015, adsFov:56, isSniper:false, color:'#38bdf8' },
+  { id:'mp5',  name:'MP5 衝鋒槍',   shortName:'MP5',  damage:20, fireRate:0.072, magSize:32, reloadTime:1.25, spread:0.024, adsSpread:0.010, pellets:1, auto:true, recoilKick:0.036, recoilPitch:0.010, adsFov:58, isSniper:false, color:'#a855f7' },
+  { id:'m870', name:'M870 霰彈槍',  shortName:'M870', damage:18, fireRate:0.80,  magSize:8,  reloadTime:2.0,  spread:0.072, adsSpread:0.048, pellets:8, auto:false,recoilKick:0.15,  recoilPitch:0.048, adsFov:60, isSniper:false, color:'#f59e0b' },
+  { id:'awp',  name:'AWP 狙擊步槍', shortName:'AWP',  damage:120,fireRate:1.20,  magSize:5,  reloadTime:2.25, spread:0.045, adsSpread:0.0005,pellets:1, auto:false,recoilKick:0.18,  recoilPitch:0.058, adsFov:20, isSniper:true,  color:'#10b981' }
+];
+
+const WEAPON_SPECS = {
+  m4a1: [
+    { x:0, y:0.00, z:0.00,  w:0.08, h:0.11, d:0.34 },
+    { x:0, y:0.01, z:-0.26, w:0.07, h:0.08, d:0.20 },
+    { x:0, y:0.02, z:-0.44, w:0.035,h:0.035,d:0.18 },
+    { x:0, y:-0.01,z:0.27,  w:0.06, h:0.11, d:0.22 },
+    { x:0, y:-0.11,z:-0.06, w:0.05, h:0.14, d:0.08 },
+    { x:0, y:-0.10,z:0.11,  w:0.05, h:0.11, d:0.06 },
+    { x:0, y:0.08, z:0.02,  w:0.045,h:0.05, d:0.12 }
+  ],
+  mp5: [
+    { x:0, y:0.00, z:0.00,  w:0.075,h:0.12, d:0.32 },
+    { x:0, y:0.02, z:-0.25, w:0.04, h:0.04, d:0.18 },
+    { x:0, y:0.01, z:0.24,  w:0.06, h:0.09, d:0.18 },
+    { x:0, y:-0.14,z:-0.07, w:0.042,h:0.16, d:0.065 },
+    { x:0, y:-0.11,z:0.09,  w:0.045,h:0.10, d:0.055 },
+    { x:0, y:0.085,z:0.00,  w:0.045,h:0.045,d:0.10 }
+  ],
+  m870: [
+    { x:0, y:0.00, z:0.02,  w:0.08, h:0.11, d:0.32 },
+    { x:0, y:-0.02,z:-0.24, w:0.08, h:0.07, d:0.22 },
+    { x:0, y:0.03, z:-0.34, w:0.04, h:0.04, d:0.42 },
+    { x:0, y:-0.03,z:0.28,  w:0.07, h:0.11, d:0.24 },
+    { x:0, y:-0.09,z:0.13,  w:0.05, h:0.09, d:0.08 }
+  ],
+  awp: [
+    { x:0, y:0.00, z:0.00,  w:0.08, h:0.11, d:0.44 },
+    { x:0, y:0.03, z:-0.44, w:0.038,h:0.038,d:0.46 },
+    { x:0, y:-0.01,z:0.31,  w:0.07, h:0.12, d:0.20 },
+    { x:0, y:-0.09,z:-0.04, w:0.05, h:0.09, d:0.09 },
+    { x:0, y:-0.10,z:0.14,  w:0.05, h:0.11, d:0.06 },
+    { x:0, y:0.095,z:-0.04, w:0.05, h:0.055,d:0.28 }
+  ]
+};
+
+const ROBOT_SPECS = [
+  { x:0,     y:1.98, z:0, w:0.48, h:0.48, d:0.48, isHead:true },
+  { x:0,     y:1.18, z:0, w:0.86, h:1.02, d:0.50, isHead:false },
+  { x:-0.58, y:1.18, z:0, w:0.24, h:0.86, d:0.26, isHead:false },
+  { x:0.58,  y:1.18, z:0, w:0.24, h:0.86, d:0.26, isHead:false },
+  { x:-0.23, y:0.34, z:0, w:0.28, h:0.68, d:0.30, isHead:false },
+  { x:0.23,  y:0.34, z:0, w:0.28, h:0.68, d:0.30, isHead:false }
+];
+
+function getPartProjection(parts, canvasW, canvasH, axisH) {
+  let hMin = Infinity, hMax = -Infinity, yMin = Infinity, yMax = -Infinity;
+  for (const p of parts) {
+    const hs = axisH === 'z' ? p.d / 2 : p.w / 2;
+    const hc = axisH === 'z' ? p.z : p.x;
+    if (hc - hs < hMin) hMin = hc - hs;
+    if (hc + hs > hMax) hMax = hc + hs;
+    if (p.y - p.h / 2 < yMin) yMin = p.y - p.h / 2;
+    if (p.y + p.h / 2 > yMax) yMax = p.y + p.h / 2;
+  }
+  const padX = axisH === 'z' ? 40 : 52;
+  const padY = axisH === 'z' ? 32 : 52;
+  const S = Math.min((canvasW - padX) / Math.max(0.001, hMax - hMin), (canvasH - padY) / Math.max(0.001, yMax - yMin));
+  return { axisH, canvasW, canvasH, S, hMid: (hMin + hMax) / 2, yMid: (yMin + yMax) / 2 };
+}
+
+const PROJECTIONS = {
+  m4a1:  getPartProjection(WEAPON_SPECS.m4a1, 512, 256, 'z'),
+  mp5:   getPartProjection(WEAPON_SPECS.mp5,  512, 256, 'z'),
+  m870:  getPartProjection(WEAPON_SPECS.m870, 512, 256, 'z'),
+  awp:   getPartProjection(WEAPON_SPECS.awp,  512, 256, 'z'),
+  robot: getPartProjection(ROBOT_SPECS,       512, 512, 'x')
+};
+
+// ==================== 3. 戰績管理 ====================
+const StatsManager = {
+  load(){
+    try {
+      const r = SafeStorage.get(STATS_KEY);
+      const d = r ? JSON.parse(r) : {};
+      return { survival: Array.isArray(d.survival) ? d.survival : [], range: Array.isArray(d.range) ? d.range : [] };
+    } catch(_){ return { survival:[], range:[] }; }
+  },
+  save(d){ try { SafeStorage.set(STATS_KEY, JSON.stringify(d)); } catch(_){} },
+  clear(){ SafeStorage.remove(STATS_KEY); },
+  recordSurvival({ wave, score, shots, hits, headshots }){
+    const d = this.load();
+    const acc = shots > 0 ? clamp((hits / shots) * 100, 0, 100) : 0;
+    const hs = hits > 0 ? clamp((headshots / hits) * 100, 0, 100) : 0;
+    const has = d.survival.length > 0;
+    const newRec = {
+      wave: has && wave > Math.max(...d.survival.map(x => x.wave || 0)),
+      score: has && score > Math.max(...d.survival.map(x => x.score || 0)),
+      acc: has && acc > Math.max(...d.survival.map(x => x.accuracy || 0)),
+      hs: has && hs > Math.max(...d.survival.map(x => x.hsRate || 0))
+    };
+    d.survival.push({ wave, score, accuracy: acc, hsRate: hs });
+    this.save(d);
+    return { acc, hs, newRec, isRecord: Object.values(newRec).some(Boolean) };
+  },
+  recordRange({ score, shots, hits, bullseyes }){
+    const d = this.load();
+    const acc = shots > 0 ? clamp((hits / shots) * 100, 0, 100) : 0;
+    const bull = hits > 0 ? clamp((bullseyes / hits) * 100, 0, 100) : 0;
+    const has = d.range.length > 0;
+    const newRec = {
+      score: has && score > Math.max(...d.range.map(x => x.score || 0)),
+      acc: has && acc > Math.max(...d.range.map(x => x.accuracy || 0)),
+      bull: has && bull > Math.max(...d.range.map(x => x.bullseyeRate || 0))
+    };
+    d.range.push({ score, accuracy: acc, bullseyeRate: bull });
+    this.save(d);
+    return { acc, bull, newRec, isRecord: Object.values(newRec).some(Boolean) };
+  }
+};
+
+function tileHTML({ label, sub='', badge='', val='', cls='v-wave', hero=false, rec=false, res=false }){
+  return `<div class="stat-tile ${cls}${hero?' hero':''}${rec?' rec':''}">
+    <div class="tile-head"><span class="tile-lbl">${label}</span>${badge?`<span class="tile-badge">${badge}</span>`:(sub?`<span class="tile-sub">${sub}</span>`:'')}</div>
+    <div class="tile-val${res?' res':''}">${val}</div>
+  </div>`;
+}
+function pairHTML(b, a){ return `<span>${b}</span><span class="stat-sep">／</span><span class="stat-avg">${a}</span>`; }
+function renderMenuStats(){
+  const d = StatsManager.load(), sv = d.survival, rg = d.range;
+  const best = (arr, fn) => arr.length ? Math.max(...arr.map(fn)) : null;
+  const avg = (arr, fn) => arr.length ? arr.reduce((s, x) => s + fn(x), 0) / arr.length : null;
+  if ($('menu-wave-count')) $('menu-wave-count').textContent = `共 ${sv.length} 場`;
+  if ($('menu-wave-stats')) {
+    const bw = best(sv, x=>x.wave||0), aw = avg(sv, x=>x.wave||0);
+    const bs = best(sv, x=>x.score||0), as = avg(sv, x=>x.score||0);
+    const ba = best(sv, x=>x.accuracy||0), aa = avg(sv, x=>x.accuracy||0);
+    const bh = best(sv, x=>x.hsRate||0), ah = avg(sv, x=>x.hsRate||0);
+    $('menu-wave-stats').innerHTML = [
+      tileHTML({ label:'波次', sub:'最佳／平均', cls:'v-wave', val: pairHTML(bw!==null?Math.round(bw):'--', aw!==null?aw.toFixed(1):'--') }),
+      tileHTML({ label:'分數', sub:'最佳／平均', cls:'v-score', val: pairHTML(bs!==null?Math.round(bs).toLocaleString('en-US'):'--', as!==null?Math.round(as).toLocaleString('en-US'):'--') }),
+      tileHTML({ label:'命中率', sub:'最佳／平均', cls:'v-acc', val: pairHTML(ba!==null?Math.round(ba)+'%':'--', aa!==null?Math.round(aa)+'%':'--') }),
+      tileHTML({ label:'爆頭率', sub:'最佳／平均', cls:'v-hs', val: pairHTML(bh!==null?Math.round(bh)+'%':'--', ah!==null?Math.round(ah)+'%':'--') })
+    ].join('');
+  }
+  if ($('menu-range-count')) $('menu-range-count').textContent = `共 ${rg.length} 場`;
+  if ($('menu-range-stats')) {
+    const bs = best(rg, x=>x.score||0), as = avg(rg, x=>x.score||0);
+    const ba = best(rg, x=>x.accuracy||0), aa = avg(rg, x=>x.accuracy||0);
+    const bb = best(rg, x=>x.bullseyeRate||0), ab = avg(rg, x=>x.bullseyeRate||0);
+    $('menu-range-stats').innerHTML = [
+      tileHTML({ label:'分數', sub:'最佳／平均', cls:'v-score', hero:true, val: pairHTML(bs!==null?Math.round(bs).toLocaleString('en-US'):'--', as!==null?Math.round(as).toLocaleString('en-US'):'--') }),
+      tileHTML({ label:'命中率', sub:'最佳／平均', cls:'v-acc', val: pairHTML(ba!==null?Math.round(ba)+'%':'--', aa!==null?Math.round(aa)+'%':'--') }),
+      tileHTML({ label:'紅心率', sub:'最佳／平均', cls:'v-bull', val: pairHTML(bb!==null?Math.round(bb)+'%':'--', ab!==null?Math.round(ab)+'%':'--') })
+    ].join('');
+  }
+}
+
+// ==================== 4. 純淨塗裝工坊 ====================
+const PAINT_COLORS = [
+  { name:'曜石黑', hex:'#111827' }, { name:'純淨白', hex:'#f8fafc' }, { name:'鋼鐵灰', hex:'#64748b' },
+  { name:'沙漠沙', hex:'#d6b98c' }, { name:'叢林綠', hex:'#2f5d3a' }, { name:'海軍藍', hex:'#1e3a8a' },
+  { name:'電光青', hex:'#06b6d4' }, { name:'戰術藍', hex:'#3b82f6' }, { name:'戰術紅', hex:'#ef4444' },
+  { name:'烈焰橘', hex:'#f97316' }, { name:'警示黃', hex:'#facc15' }, { name:'霓虹紫', hex:'#a855f7' },
+  { name:'桃紅粉', hex:'#ec4899' }, { name:'萊姆綠', hex:'#84cc16' }, { name:'大地棕', hex:'#92400e' }
+];
+const PAINT_TARGETS = [
+  { id:'m4a1', label:'M4A1', w:512, h:256 },
+  { id:'mp5',  label:'MP5',  w:512, h:256 },
+  { id:'m870', label:'M870', w:512, h:256 },
+  { id:'awp',  label:'AWP',  w:512, h:256 },
+  { id:'robot',label:'波次機器人', w:512, h:512 }
+];
+
+const PaintWorkshop = {
+  activeId: 'm4a1', tool: 'brush', size: 12, color: '#ef4444', showGuide: true,
+  drawing: false, lastX: 0, lastY: 0, buffers: {}, textures: {}, history: {}, histIdx: {},
+
+  init(){
+    let saved = {};
+    try { const raw = SafeStorage.get(PAINT_KEY); if (raw) saved = JSON.parse(raw) || {}; } catch(_){}
+    for (const t of PAINT_TARGETS) {
+      const c = document.createElement('canvas'); c.width = t.w; c.height = t.h;
+      this.buffers[t.id] = c;
+      this.fillCleanBase(t.id);
+      if (saved[t.id]) {
+        const img = new Image();
+        img.onload = () => {
+          const ctx = c.getContext('2d', { willReadFrequently: true });
+          ctx.clearRect(0, 0, t.w, t.h); ctx.drawImage(img, 0, 0, t.w, t.h);
+          this.resetHistory(t.id);
+          if (this.activeId === t.id) this.renderDisplay();
+          this.sync3D(t.id);
+        };
+        img.src = saved[t.id];
+      }
+      this.resetHistory(t.id);
+    }
+    this.buildUI();
+    this.selectTarget('m4a1');
+  },
+
+  fillCleanBase(id){
+    const c = this.buffers[id], ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = BASE_PAINT_COLOR;
+    ctx.fillRect(0, 0, c.width, c.height);
+  },
+  resetHistory(id){
+    const ctx = this.buffers[id].getContext('2d', { willReadFrequently: true });
+    this.history[id] = [ctx.getImageData(0, 0, this.buffers[id].width, this.buffers[id].height)];
+    this.histIdx[id] = 0;
+  },
+  pushHistory(){
+    const id = this.activeId, c = this.buffers[id], ctx = c.getContext('2d', { willReadFrequently: true });
+    const arr = this.history[id].slice(0, this.histIdx[id] + 1);
+    arr.push(ctx.getImageData(0, 0, c.width, c.height));
+    if (arr.length > 25) arr.shift();
+    this.history[id] = arr; this.histIdx[id] = arr.length - 1;
+    this.updateUndoRedoButtons();
+  },
+  undo(){
+    const id = this.activeId; if (this.histIdx[id] <= 0) return;
+    this.histIdx[id]--; this.buffers[id].getContext('2d').putImageData(this.history[id][this.histIdx[id]], 0, 0);
+    this.renderDisplay(); this.updateUndoRedoButtons();
+  },
+  redo(){
+    const id = this.activeId; if (this.histIdx[id] >= this.history[id].length - 1) return;
+    this.histIdx[id]++; this.buffers[id].getContext('2d').putImageData(this.history[id][this.histIdx[id]], 0, 0);
+    this.renderDisplay(); this.updateUndoRedoButtons();
+  },
+  updateUndoRedoButtons(){
+    const id = this.activeId;
+    if ($('btn-paint-undo')) $('btn-paint-undo').style.opacity = this.histIdx[id] > 0 ? '1' : '0.45';
+    if ($('btn-paint-redo')) $('btn-paint-redo').style.opacity = this.histIdx[id] < this.history[id].length - 1 ? '1' : '0.45';
+  },
+  buildUI(){
+    const tabs = $('paint-tabs');
+    if (tabs) {
+      tabs.innerHTML = PAINT_TARGETS.map(t => `<button type="button" class="paint-tab" data-id="${t.id}">${t.label}</button>`).join('');
+      tabs.querySelectorAll('.paint-tab').forEach(b => b.addEventListener('click', () => this.selectTarget(b.dataset.id)));
+    }
+    const sw = $('paint-swatches');
+    if (sw) {
+      sw.innerHTML = PAINT_COLORS.map(c => `<button type="button" class="swatch${c.hex===this.color?' active':''}" data-hex="${c.hex}" data-name="${c.name}" style="background:${c.hex}" title="${c.name}"></button>`).join('');
+      sw.querySelectorAll('.swatch').forEach(b => b.addEventListener('click', () => {
+        this.color = b.dataset.hex;
+        if ($('paint-color-name')) $('paint-color-name').textContent = b.dataset.name;
+        sw.querySelectorAll('.swatch').forEach(x => x.classList.toggle('active', x === b));
+      }));
+    }
+    document.querySelectorAll('.tool-btn').forEach(b => b.addEventListener('click', () => {
+      this.tool = b.dataset.tool;
+      document.querySelectorAll('.tool-btn').forEach(x => x.classList.toggle('active', x === b));
+    }));
+    const setSz = (v) => {
+      this.size = clamp(parseInt(v, 10) || 12, 2, 44);
+      if ($('paint-size-slider')) $('paint-size-slider').value = this.size;
+      if ($('paint-size-val')) $('paint-size-val').textContent = this.size + 'px';
+      document.querySelectorAll('.size-btn').forEach(x => x.classList.toggle('active', parseInt(x.dataset.size, 10) === this.size));
+    };
+    if ($('paint-size-slider')) $('paint-size-slider').addEventListener('input', e => setSz(e.target.value));
+    document.querySelectorAll('.size-btn').forEach(b => b.addEventListener('click', () => setSz(b.dataset.size)));
+    if ($('btn-paint-guide')) $('btn-paint-guide').addEventListener('click', () => {
+      this.showGuide = !this.showGuide;
+      $('btn-paint-guide').textContent = this.showGuide ? '輪廓提示：開' : '輪廓提示：關';
+      if ($('guide-canvas')) $('guide-canvas').style.display = this.showGuide ? 'block' : 'none';
+    });
+    if ($('btn-paint-undo')) $('btn-paint-undo').addEventListener('click', () => this.undo());
+    if ($('btn-paint-redo')) $('btn-paint-redo').addEventListener('click', () => this.redo());
+    if ($('btn-paint-clear')) $('btn-paint-clear').addEventListener('click', () => {
+      this.fillCleanBase(this.activeId); this.renderDisplay(); this.pushHistory();
+    });
+    if ($('btn-paint-apply-all')) $('btn-paint-apply-all').addEventListener('click', () => {
+      if (this.activeId === 'robot') return;
+      const src = this.buffers[this.activeId];
+      for (const w of WEAPONS) {
+        if (w.id === this.activeId) continue;
+        const ctx = this.buffers[w.id].getContext('2d', { willReadFrequently: true });
+        ctx.clearRect(0, 0, 512, 256); ctx.drawImage(src, 0, 0);
+        this.resetHistory(w.id); this.sync3D(w.id);
+      }
+      this.saveAll();
+      $('btn-paint-apply-all').textContent = '已套用至全部槍枝 ✓';
+      setTimeout(() => { if ($('btn-paint-apply-all')) $('btn-paint-apply-all').textContent = '套用到全部槍枝'; }, 1400);
+    });
+    if ($('btn-paint-save')) $('btn-paint-save').addEventListener('click', () => {
+      this.saveAll(); for (const t of PAINT_TARGETS) this.sync3D(t.id); applyGameState('MENU');
+    });
+    if ($('btn-paint-close')) $('btn-paint-close').addEventListener('click', () => applyGameState('MENU'));
+
+    const pc = $('paint-canvas');
+    if (pc) {
+      const getPos = (e) => {
+        const r = pc.getBoundingClientRect();
+        return { x: (e.clientX - r.left) * (pc.width / r.width), y: (e.clientY - r.top) * (pc.height / r.height) };
+      };
+      pc.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); try { pc.setPointerCapture(e.pointerId); } catch(_){}
+        const p = getPos(e);
+        if (this.tool === 'bucket') { this.floodFill(Math.floor(p.x), Math.floor(p.y)); this.renderDisplay(); this.pushHistory(); return; }
+        this.drawing = true; this.lastX = p.x; this.lastY = p.y; this.strokeAt(p.x, p.y, p.x, p.y);
+      });
+      pc.addEventListener('pointermove', (e) => {
+        if (!this.drawing) return; e.preventDefault();
+        const p = getPos(e); this.strokeAt(this.lastX, this.lastY, p.x, p.y); this.lastX = p.x; this.lastY = p.y;
+      });
+      const endDraw = () => { if (!this.drawing) return; this.drawing = false; this.pushHistory(); };
+      pc.addEventListener('pointerup', endDraw); pc.addEventListener('pointercancel', endDraw);
+    }
+  },
+  selectTarget(id){
+    this.activeId = id;
+    const t = PAINT_TARGETS.find(x => x.id === id);
+    const pc = $('paint-canvas'), gc = $('guide-canvas');
+    if (pc && gc) { pc.width = gc.width = t.w; pc.height = gc.height = t.h; }
+    document.querySelectorAll('.paint-tab').forEach(b => b.classList.toggle('active', b.dataset.id === id));
+    if ($('btn-paint-apply-all')) $('btn-paint-apply-all').classList.toggle('hidden', id === 'robot');
+    if ($('paint-axis-hint')) $('paint-axis-hint').textContent = id === 'robot' ? '波次機器人正面外輪廓' : '← 槍口　｜　槍托 →';
+    this.renderDisplay(); this.drawOuterSilhouette(id); this.updateUndoRedoButtons();
+  },
+  renderDisplay(){
+    const pc = $('paint-canvas'), buf = this.buffers[this.activeId];
+    if (!pc || !buf) return;
+    const ctx = pc.getContext('2d'); ctx.clearRect(0, 0, pc.width, pc.height); ctx.drawImage(buf, 0, 0);
+  },
+  drawOuterSilhouette(id){
+    const gc = $('guide-canvas'); if (!gc) return;
+    const w = gc.width, h = gc.height, ctx = gc.getContext('2d');
+    const proj = PROJECTIONS[id], parts = id === 'robot' ? ROBOT_SPECS : WEAPON_SPECS[id];
+    const mask = document.createElement('canvas'); mask.width = w; mask.height = h;
+    const mctx = mask.getContext('2d'); mctx.fillStyle = '#38bdf8';
+    for (const p of parts) {
+      let rx, ry, rw, rh;
+      if (id === 'robot') {
+        rx = w / 2 + (p.x - p.w / 2 - proj.hMid) * proj.S;
+        ry = h / 2 - (p.y + p.h / 2 - proj.yMid) * proj.S;
+        rw = p.w * proj.S; rh = p.h * proj.S;
+      } else {
+        rx = w / 2 + (p.z - p.d / 2 - proj.hMid) * proj.S;
+        ry = h / 2 - (p.y + p.h / 2 - proj.yMid) * proj.S;
+        rw = p.d * proj.S; rh = p.h * proj.S;
+      }
+      mctx.fillRect(Math.round(rx), Math.round(ry), Math.round(rw), Math.round(rh));
+    }
+    ctx.clearRect(0, 0, w, h); ctx.save(); ctx.globalAlpha = 0.72;
+    const offsets = [[-2,0],[2,0],[0,-2],[0,2],[-1,-1],[1,-1],[-1,1],[1,1]];
+    for (const [ox, oy] of offsets) ctx.drawImage(mask, ox, oy);
+    ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = 1.0; ctx.drawImage(mask, 0, 0);
+    ctx.restore();
+    gc.style.display = this.showGuide ? 'block' : 'none';
+  },
+  strokeAt(x0, y0, x1, y1){
+    const ctx = this.buffers[this.activeId].getContext('2d', { willReadFrequently: true });
+    if (this.tool === 'brush') {
+      ctx.save(); ctx.strokeStyle = this.color; ctx.fillStyle = this.color;
+      ctx.lineWidth = this.size; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x1, y1, this.size / 2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    } else if (this.tool === 'spray') {
+      ctx.save(); ctx.fillStyle = this.color;
+      const r = this.size * 1.15, dots = Math.max(12, Math.floor(this.size * 1.6));
+      for (let i = 0; i < dots; i++) {
+        const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r;
+        ctx.beginPath(); ctx.arc(x1 + Math.cos(a) * d, y1 + Math.sin(a) * d, 1.3, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    this.renderDisplay();
+  },
+  floodFill(sx, sy){
+    const c = this.buffers[this.activeId], w = c.width, h = c.height;
+    if (sx < 0 || sy < 0 || sx >= w || sy >= h) return;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    const img = ctx.getImageData(0, 0, w, h), data = img.data, idx0 = (sy * w + sx) * 4;
+    const sr = data[idx0], sg = data[idx0 + 1], sb = data[idx0 + 2];
+    const hex = this.color.replace('#', '');
+    const fr = parseInt(hex.slice(0,2),16), fg = parseInt(hex.slice(2,4),16), fb = parseInt(hex.slice(4,6),16);
+    if (Math.abs(sr-fr)<4 && Math.abs(sg-fg)<4 && Math.abs(sb-fb)<4) return;
+    const tol = 32, vis = new Uint8Array(w * h), q = new Int32Array(w * h);
+    let head = 0, tail = 0; q[tail++] = sy * w + sx; vis[sy * w + sx] = 1;
+    while (head < tail) {
+      const p = q[head++], px = p % w, py = (p - px) / w, i = p * 4;
+      data[i]=fr; data[i+1]=fg; data[i+2]=fb; data[i+3]=255;
+      const nb = [px>0?p-1:-1, px+1<w?p+1:-1, py>0?p-w:-1, py+1<h?p+w:-1];
+      for (const n of nb) {
+        if (n < 0 || vis[n]) continue;
+        const ni = n * 4;
+        if (Math.abs(data[ni]-sr)<=tol && Math.abs(data[ni+1]-sg)<=tol && Math.abs(data[ni+2]-sb)<=tol) { vis[n]=1; q[tail++]=n; }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  },
+  saveAll(){
+    try {
+      const out = {}; for (const t of PAINT_TARGETS) out[t.id] = this.buffers[t.id].toDataURL('image/png');
+      SafeStorage.set(PAINT_KEY, JSON.stringify(out));
+    } catch(_){}
+  },
+  getTexture(id){
+    if (!window.THREE) return null;
+    if (!this.textures[id]) {
+      const tex = new THREE.CanvasTexture(this.buffers[id]);
+      tex.flipY = true; tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
+      tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.needsUpdate = true; this.textures[id] = tex;
+    } else { this.textures[id].needsUpdate = true; }
+    return this.textures[id];
+  },
+  sync3D(id){
+    if (!window.THREE) return;
+    const tex = this.getTexture(id); if (!tex) return;
+    if (id === 'robot') {
+      enemies.forEach(e => {
+        if (e.type === 'robot' && e.skinMat) { e.skinMat.map = tex; e.skinMat.emissiveMap = tex; e.skinMat.needsUpdate = true; }
+      });
+    } else if (weaponMats[id]) {
+      weaponMats[id].map = tex; weaponMats[id].emissiveMap = tex; weaponMats[id].needsUpdate = true;
+    }
+  }
+};
+
+// ==================== 5. Web Audio API 合成音效 ====================
+const sound = {
+  ctx: null, noise: null,
+  unlock(){
+    try {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        this.ctx = new AC();
+        const b = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
+        const ch = b.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+        this.noise = b;
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+    } catch(_){}
+  },
+  get g(){ return (settings.soundOn && settings.volume > 0) ? settings.volume / 100 : 0; },
+  osc(f0, f1, dur, type, vol, t){
+    try {
+      const o = this.ctx.createOscillator(), gn = this.ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(Math.max(10, f1), t + dur);
+      gn.gain.setValueAtTime(Math.max(0.001, vol), t);
+      gn.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      o.connect(gn); gn.connect(this.ctx.destination); o.start(t); o.stop(t + dur);
+    } catch(_){}
+  },
+  nz(freq, ft, dur, vol, t){
+    try {
+      if (!this.noise) return;
+      const s = this.ctx.createBufferSource(); s.buffer = this.noise;
+      const fl = this.ctx.createBiquadFilter(); fl.type = ft; fl.frequency.setValueAtTime(freq, t);
+      const gn = this.ctx.createGain();
+      gn.gain.setValueAtTime(Math.max(0.001, vol), t);
+      gn.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      s.connect(fl); fl.connect(gn); gn.connect(this.ctx.destination); s.start(t); s.stop(t + dur);
+    } catch(_){}
+  },
+  playShoot(id){
+    if (!this.ctx || !this.g) return;
+    const t = this.ctx.currentTime, g = this.g;
+    if (id==='m4a1'){ this.osc(185,48,.09,'sawtooth',.3*g,t); this.nz(1200,'bandpass',.1,.34*g,t); }
+    else if (id==='m870'){ this.osc(125,28,.22,'triangle',.55*g,t); this.nz(620,'lowpass',.24,.52*g,t); }
+    else if (id==='awp'){ this.osc(155,22,.32,'sawtooth',.58*g,t); this.nz(1600,'highpass',.28,.45*g,t); }
+    else { this.osc(290,95,.055,'square',.2*g,t); this.nz(2200,'bandpass',.055,.22*g,t); }
+  },
+  playHit(c){ if(!this.ctx||!this.g)return; const t=this.ctx.currentTime,g=this.g; c?(this.osc(1150,1750,.08,'sine',.26*g,t),this.osc(1750,2300,.1,'triangle',.22*g,t+.05)):this.osc(880,580,.05,'triangle',.18*g,t); },
+  playWallHit(){ if(!this.ctx||!this.g)return; const t=this.ctx.currentTime,g=this.g; this.nz(2400,'bandpass',.045,.12*g,t); this.osc(420,160,.04,'triangle',.07*g,t); },
+  playReload(){ if(!this.ctx||!this.g)return; const t=this.ctx.currentTime,g=this.g; this.osc(360,540,.06,'square',.12*g,t); this.osc(540,720,.07,'square',.12*g,t+.15); },
+  playEnemyShoot(){ if(!this.ctx||!this.g)return; this.osc(600,180,.12,'sawtooth',.12*this.g,this.ctx.currentTime); },
+  playPlayerHit(){ if(!this.ctx||!this.g)return; this.osc(140,48,.16,'sawtooth',.3*this.g,this.ctx.currentTime); },
+  playHeal(){ if(!this.ctx||!this.g)return; const t=this.ctx.currentTime,g=this.g; this.osc(523,659,.09,'sine',.2*g,t); this.osc(659,1046,.15,'sine',.2*g,t+.08); }
+};
+
+// ==================== 6. 遊戲狀態、Single Source of Truth 地圖障礙物與 3D 變數 ====================
+let threeReady = false, scene, camera, renderer, raycaster;
+let arenaGroup, rangeGroup, weaponGroup, muzzleFlash, muzzleLight;
+let weaponModels = [], weaponMats = {};
+let muzzleFlashTimer = 0, lastFrameTime = performance.now(), simElapsed = 0;
+let playOrient = null, autoPauseGuardUntil = 0;
+
+const ARENA_HALF = 26, PLAYER_HEIGHT = 1.7;
+const PLAYER_RADIUS = 0.42, ENEMY_RADIUS = 0.46;
+const MAX_BULLET_DECALS = 36;
+
+// Single Source of Truth：地圖中所有牆壁、掩體、柱子、L型牆與邊界牆的精確世界 AABB
+const mapBoxes = [];
+const enemies = [], enemyProjectiles = [], tracers = [], particles = [], pickups = [], bulletDecals = [];
+
+const state = {
+  gameState: 'MENU', prevBeforeSettings: 'MENU', mode: 'survival',
+  selectedWeaponIdx: 0, ammo: WEAPONS.map(w => w.magSize),
+  isReloading: false, reloadTimer: 0, fireCooldown: 0, isADS: false, inspectTimer: 0,
+  hp: 100, maxHp: 100, playerPos: null, playerVel: null, yaw: 0, pitch: 0, canJump: false,
+  bobTime: 0, recoilZ: 0, recoilPitch: 0,
+  score: 0, wave: 1, rangeTimeLeft: 60, kills: 0, shots: 0, hits: 0, headshots: 0, bullseyes: 0
+};
+
+const touchState = { joyId:null, joyX:0, joyY:0, joySprint:false, lookId:null, lookX:0, lookY:0, fireId:null, fireDown:false, fireX:0, fireY:0 };
+const keys = { w:false, a:false, s:false, d:false, shift:false, space:false };
+
+function resetInputs(){
+  touchState.joyId = touchState.lookId = touchState.fireId = null;
+  touchState.joyX = touchState.joyY = 0; touchState.joySprint = touchState.fireDown = false;
+  keys.w = keys.a = keys.s = keys.d = keys.shift = keys.space = false;
+  state.isADS = false;
+  if ($('joystick-knob')) $('joystick-knob').style.transform = 'translate(-50%,-50%)';
+  $('sprint-badge')?.classList.add('hidden');
+  $('btn-fire')?.classList.remove('active');
+  $('btn-ads')?.classList.remove('active');
+}
+
+// ==================== 7. 零穿牆核心幾何與碰撞演算法 ====================
+/**
+ * 標準 Slab Method 射線 vs 軸對齊包圍盒 (AABB) 相交檢測
+ * 從 t = 0 起算，就算射線起點在牆體內或緊貼牆面也能立即擋下
+ * @returns {{ dist:number, point:THREE.Vector3, normal:THREE.Vector3, box:object } | null}
+ */
+function raycastWalls(origin, dir, maxDist = 120) {
+  if (state.mode === 'range') return null;
+  let bestT = maxDist;
+  let hitBox = null;
+  let hitNX = 0, hitNY = 0, hitNZ = 0;
+
+  const ox = origin.x, oy = origin.y, oz = origin.z;
+  const dx = dir.x, dy = dir.y, dz = dir.z;
+  const invX = Math.abs(dx) > 1e-8 ? 1 / dx : Infinity;
+  const invY = Math.abs(dy) > 1e-8 ? 1 / dy : Infinity;
+  const invZ = Math.abs(dz) > 1e-8 ? 1 / dz : Infinity;
+
+  for (let i = 0; i < mapBoxes.length; i++) {
+    const b = mapBoxes[i];
+    // 若起點已在盒內，視作 t = 0 立即撞牆（杜絕貼牆偷射穿模）
+    if (ox >= b.minX && ox <= b.maxX && oy >= b.minY && oy <= b.maxY && oz >= b.minZ && oz <= b.maxZ) {
+      return {
+        dist: 0,
+        point: origin.clone(),
+        normal: new THREE.Vector3(-dx, -dy, -dz).normalize(),
+        box: b
+      };
+    }
+
+    let tmin = -Infinity, tmax = Infinity;
+    let nx = 0, ny = 0, nz = 0;
+
+    // X 軸 slab
+    if (invX !== Infinity) {
+      const tx1 = (b.minX - ox) * invX;
+      const tx2 = (b.maxX - ox) * invX;
+      const tEnter = Math.min(tx1, tx2);
+      const tExit = Math.max(tx1, tx2);
+      if (tEnter > tmin) { tmin = tEnter; nx = dx > 0 ? -1 : 1; ny = 0; nz = 0; }
+      tmax = Math.min(tmax, tExit);
+    } else if (ox < b.minX || ox > b.maxX) continue;
+
+    // Y 軸 slab
+    if (invY !== Infinity) {
+      const ty1 = (b.minY - oy) * invY;
+      const ty2 = (b.maxY - oy) * invY;
+      const tEnter = Math.min(ty1, ty2);
+      const tExit = Math.max(ty1, ty2);
+      if (tEnter > tmin) { tmin = tEnter; nx = 0; ny = dy > 0 ? -1 : 1; nz = 0; }
+      tmax = Math.min(tmax, tExit);
+    } else if (oy < b.minY || oy > b.maxY) continue;
+
+    // Z 軸 slab
+    if (invZ !== Infinity) {
+      const tz1 = (b.minZ - oz) * invZ;
+      const tz2 = (b.maxZ - oz) * invZ;
+      const tEnter = Math.min(tz1, tz2);
+      const tExit = Math.max(tz1, tz2);
+      if (tEnter > tmin) { tmin = tEnter; nx = 0; ny = 0; nz = dz > 0 ? -1 : 1; }
+      tmax = Math.min(tmax, tExit);
+    } else if (oz < b.minZ || oz > b.maxZ) continue;
+
+    if (tmax >= Math.max(0, tmin) && tmin >= 0 && tmin < bestT) {
+      bestT = tmin;
+      hitBox = b;
+      hitNX = nx; hitNY = ny; hitNZ = nz;
+    }
+  }
+
+  if (!hitBox) return null;
+  return {
+    dist: bestT,
+    point: new THREE.Vector3(ox + dx * bestT, oy + dy * bestT, oz + dz * bestT),
+    normal: new THREE.Vector3(hitNX, hitNY, hitNZ),
+    box: hitBox
+  };
+}
+
+/**
+ * 檢查兩點之間的視線 (Line of Sight) 是否被任何牆體遮擋
+ */
+function hasLineOfSight(from, to) {
+  if (state.mode === 'range') return true;
+  const dir = new THREE.Vector3().subVectors(to, from);
+  const dist = dir.length();
+  if (dist < 1e-4) return true;
+  dir.divideScalar(dist);
+  const hit = raycastWalls(from, dir, dist);
+  return !hit || hit.dist >= dist - 0.04;
+}
+
+/**
+ * 3 次迭代的圓柱 vs AABB 水平推離演算法，徹底解決斜角卡縫與穿牆擠出問題
+ */
+function resolveCircleVsWalls(x, z, feetY, entityHeight, radius) {
+  const lim = ARENA_HALF - 0.9 - radius;
+  let rx = clamp(x, -lim, lim);
+  let rz = clamp(z, -lim, lim);
+  if (state.mode === 'range') return { x: rx, z: rz, collided: false };
+
+  let collided = false;
+  for (let iter = 0; iter < 3; iter++) {
+    for (let i = 0; i < mapBoxes.length; i++) {
+      const b = mapBoxes[i];
+      // 若垂直高度完全重疊之外，則不產生水平阻擋（可跳上較矮箱子）
+      if (feetY >= b.maxY - 0.18 || feetY + entityHeight - 0.05 <= b.minY) continue;
+      const cx = clamp(rx, b.minX, b.maxX);
+      const cz = clamp(rz, b.minZ, b.maxZ);
+      const dx = rx - cx;
+      const dz = rz - cz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < radius * radius) {
+        collided = true;
+        if (d2 > 1e-8) {
+          const d = Math.sqrt(d2);
+          rx += (dx / d) * (radius - d);
+          rz += (dz / d) * (radius - d);
+        } else {
+          // 中心點落入盒內時，沿最近的面推出
+          const dl = Math.abs(rx - b.minX), dr = Math.abs(b.maxX - rx);
+          const dt = Math.abs(rz - b.minZ), db = Math.abs(b.maxZ - rz);
+          const m = Math.min(dl, dr, dt, db);
+          if (m === dl) rx = b.minX - radius;
+          else if (m === dr) rx = b.maxX + radius;
+          else if (m === dt) rz = b.minZ - radius;
+          else rz = b.maxZ + radius;
+        }
+      }
+    }
+    rx = clamp(rx, -lim, lim);
+    rz = clamp(rz, -lim, lim);
+  }
+  return { x: rx, z: rz, collided };
+}
+
+function isSpawnInsideWall(x, z, r = 0.85) {
+  if (state.mode === 'range') return false;
+  for (let i = 0; i < mapBoxes.length; i++) {
+    const b = mapBoxes[i];
+    if (x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ) return true;
+  }
+  return false;
+}
+
+function getSupportY(x, z, feetY, r = 0.42) {
+  if (state.mode === 'range') return 0;
+  let best = 0;
+  for (let i = 0; i < mapBoxes.length; i++) {
+    const b = mapBoxes[i];
+    if (!b.isBoundary && b.maxY <= 3.0 && x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ && b.maxY <= feetY + 0.25 && b.maxY > best) {
+      best = b.maxY;
+    }
+  }
+  return best;
+}
+
+// 彈孔貼花與牆面撞擊特效
+let decalGeo = null, decalMat = null;
+function spawnWallImpact(point, normal) {
+  // 1. 火花與水泥灰塵粒子
+  spawnParticles(point, 0xfacc15, 3, normal, 4.5);
+  spawnParticles(point, 0x94a3b8, 4, normal, 2.8);
+
+  // 2. 沿法線外推 0.015 建立半透明深色彈孔貼花
+  if (!decalGeo) {
+    decalGeo = new THREE.PlaneGeometry(0.16, 0.16);
+    decalMat = new THREE.MeshBasicMaterial({ color: 0x050811, transparent: true, opacity: 0.78, depthWrite: false, side: THREE.DoubleSide });
+  }
+  const decal = new THREE.Mesh(decalGeo, decalMat);
+  decal.position.copy(point).addScaledVector(normal, 0.015);
+  decal.lookAt(point.clone().add(normal));
+  scene.add(decal);
+  bulletDecals.push(decal);
+  if (bulletDecals.length > MAX_BULLET_DECALS) {
+    const old = bulletDecals.shift();
+    scene.remove(old);
+  }
+}
+
+// ==================== 8. Three.js 3 節點備援載入與場景建立 ====================
+const THREE_CDNS = [
+  'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+  'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+  'https://unpkg.com/three@0.128.0/build/three.min.js'
+];
+
+function loadThree(idx = 0){
+  if (window.THREE) { initThree(); return; }
+  const st = $('engine-status');
+  if (idx >= THREE_CDNS.length) {
+    if (st) { st.textContent = '3D 引擎載入失敗，請確認網路連線後重新整理。'; st.classList.remove('hidden'); }
+    return;
+  }
+  st?.classList.remove('hidden');
+  const s = document.createElement('script');
+  s.src = THREE_CDNS[idx]; s.async = true;
+  s.onload = () => window.THREE ? (st?.classList.add('hidden'), initThree()) : loadThree(idx + 1);
+  s.onerror = () => loadThree(idx + 1);
+  document.head.appendChild(s);
+}
+
+function initThree(){
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: $('game-canvas'), antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x09101f);
+    scene.fog = new THREE.FogExp2(0x09101f, 0.015);
+
+    camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.06, 160);
+    camera.rotation.order = 'YXZ';
+    scene.add(camera);
+
+    const inspectLight = new THREE.PointLight(0xe0f2fe, 0.65, 3.5);
+    inspectLight.position.set(-0.35, 0.25, -0.2);
+    camera.add(inspectLight);
+
+    raycaster = new THREE.Raycaster();
+    state.playerPos = new THREE.Vector3(0, PLAYER_HEIGHT, 16);
+    state.playerVel = new THREE.Vector3(0, 0, 0);
+
+    scene.add(new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 0.85));
+    const dir = new THREE.DirectionalLight(0xffffff, 0.85); dir.position.set(16, 30, 12); scene.add(dir);
+
+    arenaGroup = new THREE.Group(); rangeGroup = new THREE.Group();
+    scene.add(arenaGroup, rangeGroup);
+    buildArena(); buildRange(); buildWeapons();
+    rangeGroup.visible = false;
+
+    syncViewport();
+    threeReady = true;
+    lastFrameTime = performance.now();
+    animate();
+  } catch (e) {
+    const st = $('engine-status');
+    if (st) { st.textContent = 'WebGL 初始化失敗，請確認瀏覽器支援硬體加速。'; st.classList.remove('hidden'); }
+  }
+}
+
+function makeGridTex(accent){
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3;
+  for (let i = 0; i <= 256; i += 64) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+  }
+  ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.strokeRect(2, 2, 252, 252);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(12, 12);
+  return tex;
+}
+
+// 單一工廠函式：同時建立 3D Mesh 並將精確世界座標 AABB 推入 mapBoxes
+function addMapBox(x, y, z, w, h, d, color, accent, isBoundary = false){
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.65, metalness: 0.2 })
+  );
+  m.position.set(x, y, z);
+  arenaGroup.add(m);
+  if (accent) {
+    const s = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.04, 0.12, d + 0.04),
+      new THREE.MeshBasicMaterial({ color: accent })
+    );
+    s.position.set(x, y + h / 2 - 0.16, z);
+    arenaGroup.add(s);
+  }
+  mapBoxes.push({
+    minX: x - w / 2, maxX: x + w / 2,
+    minY: y - h / 2, maxY: y + h / 2,
+    minZ: z - d / 2, maxZ: z + d / 2,
+    height: h,
+    isBoundary
+  });
+}
+
+function buildArena(){
+  mapBoxes.length = 0;
+  const fl = new THREE.Mesh(
+    new THREE.PlaneGeometry(ARENA_HALF * 2, ARENA_HALF * 2),
+    new THREE.MeshStandardMaterial({ map: makeGridTex('rgba(0,242,254,0.18)'), roughness: 0.85 })
+  );
+  fl.rotation.x = -Math.PI / 2;
+  arenaGroup.add(fl);
+
+  // 四周高邊界牆
+  addMapBox(0, 3.5, -ARENA_HALF, ARENA_HALF * 2, 7, 1.5, 0x1e293b, 0x0ea5e9, true);
+  addMapBox(0, 3.5,  ARENA_HALF, ARENA_HALF * 2, 7, 1.5, 0x1e293b, 0x0ea5e9, true);
+  addMapBox(-ARENA_HALF, 3.5, 0, 1.5, 7, ARENA_HALF * 2, 0x1e293b, 0x0ea5e9, true);
+  addMapBox( ARENA_HALF, 3.5, 0, 1.5, 7, ARENA_HALF * 2, 0x1e293b, 0x0ea5e9, true);
+
+  // 中央低掩體平台
+  addMapBox(0, 0.6, 0, 6.5, 1.2, 6.5, 0x1e293b, 0x00f2fe);
+
+  // 左右 L 型戰術掩體牆
+  addMapBox(-11, 1.4, -9, 2.2, 2.8, 5.2, 0x334155, 0x38bdf8);
+  addMapBox(-8.5, 1.4, -11, 3.2, 2.8, 1.8, 0x334155, 0x38bdf8);
+  addMapBox( 11, 1.4, -9, 2.2, 2.8, 5.2, 0x334155, 0x38bdf8);
+  addMapBox( 8.5, 1.4, -11, 3.2, 2.8, 1.8, 0x334155, 0x38bdf8);
+
+  // 前後方戰術牆與柱子
+  addMapBox(-11, 1.4,  9, 2.2, 2.8, 5.0, 0x334155, 0xf59e0b);
+  addMapBox( 11, 1.4,  9, 2.2, 2.8, 5.0, 0x334155, 0xf59e0b);
+  addMapBox(0, 1.35, -14, 5.5, 2.7, 1.8, 0x334155, 0x00f2fe);
+  addMapBox(0, 1.35,  10, 5.5, 2.7, 1.8, 0x334155, 0xf59e0b);
+
+  // 戰術箱子與柱子
+  addMapBox(-17, 2.0, 0, 2.2, 4.0, 2.2, 0x263449, 0x38bdf8);
+  addMapBox( 17, 2.0, 0, 2.2, 4.0, 2.2, 0x263449, 0x38bdf8);
+}
+
+function buildRange(){
+  const fl = new THREE.Mesh(
+    new THREE.PlaneGeometry(36, 48),
+    new THREE.MeshStandardMaterial({ map: makeGridTex('rgba(16,185,129,0.22)'), roughness: 0.85 })
+  );
+  fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0, -4); rangeGroup.add(fl);
+  const wm = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+  const bw = new THREE.Mesh(new THREE.BoxGeometry(36, 8, 1), wm); bw.position.set(0, 4, -26);
+  const lw = new THREE.Mesh(new THREE.BoxGeometry(1, 8, 48), wm); lw.position.set(-18, 4, -4);
+  const rw = new THREE.Mesh(new THREE.BoxGeometry(1, 8, 48), wm); rw.position.set(18, 4, -4);
+  const ct = new THREE.Mesh(new THREE.BoxGeometry(16, 1.0, 0.8), new THREE.MeshStandardMaterial({ color: 0x334155 })); ct.position.set(0, 0.5, 9.2);
+  rangeGroup.add(bw, lw, rw, ct);
+  [-4, -11, -18].forEach((z, i) => {
+    const r = new THREE.Mesh(new THREE.BoxGeometry(28, 0.08, 0.25), new THREE.MeshBasicMaterial({ color: i===0?0x10b981:(i===1?0x38bdf8:0xf59e0b) }));
+    r.position.set(0, 0.05, z); rangeGroup.add(r);
+  });
+}
+
+function createProjectedPartMesh(p, proj, mat){
+  const geo = new THREE.BoxGeometry(p.w, p.h, p.d);
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  const hs = proj.axisH === 'z' ? p.d / 2 : p.w / 2;
+  const hc = proj.axisH === 'z' ? p.z : p.x;
+  const uMin = 0.5 + ((hc - hs - proj.hMid) * proj.S) / proj.canvasW;
+  const uMax = 0.5 + ((hc + hs - proj.hMid) * proj.S) / proj.canvasW;
+  const vMin = 0.5 + ((p.y - p.h / 2 - proj.yMid) * proj.S) / proj.canvasH;
+  const vMax = 0.5 + ((p.y + p.h / 2 - proj.yMid) * proj.S) / proj.canvasH;
+  const epsU = Math.min(2 / proj.canvasW, (uMax - uMin) * 0.22);
+  const epsV = Math.min(2 / proj.canvasH, (vMax - vMin) * 0.22);
+
+  for (let i = 0; i < pos.count; i++) {
+    const vh = (proj.axisH === 'z' ? pos.getZ(i) + p.z : pos.getX(i) + p.x);
+    const vy = pos.getY(i) + p.y;
+    const rawU = 0.5 + ((vh - proj.hMid) * proj.S) / proj.canvasW;
+    const rawV = 0.5 + ((vy - proj.yMid) * proj.S) / proj.canvasH;
+    const tU = uMax > uMin ? (rawU - uMin) / (uMax - uMin) : 0.5;
+    const tV = vMax > vMin ? (rawV - vMin) / (vMax - vMin) : 0.5;
+    const u = clamp(uMin + epsU + tU * (uMax - uMin - 2 * epsU), 0.002, 0.998);
+    const v = clamp(vMin + epsV + tV * (vMax - vMin - 2 * epsV), 0.002, 0.998);
+    uv.setXY(i, u, v);
+  }
+  uv.needsUpdate = true;
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(p.x, p.y, p.z);
+  return m;
+}
+
+function makeSkinMaterial(id){
+  const tex = PaintWorkshop.getTexture(id);
+  return new THREE.MeshStandardMaterial({
+    color: 0xffffff, map: tex, emissive: 0xffffff, emissiveMap: tex,
+    emissiveIntensity: 0.28, roughness: 0.55, metalness: 0.12
+  });
+}
+
+function buildWeapons(){
+  weaponGroup = new THREE.Group();
+  weaponGroup.position.set(0.24, -0.22, -0.45);
+  camera.add(weaponGroup);
+  weaponModels = WEAPONS.map(w => {
+    const g = new THREE.Group();
+    const mat = makeSkinMaterial(w.id);
+    weaponMats[w.id] = mat;
+    const proj = PROJECTIONS[w.id];
+    for (const p of WEAPON_SPECS[w.id]) g.add(createProjectedPartMesh(p, proj, mat));
+    g.visible = false;
+    weaponGroup.add(g);
+    return g;
+  });
+  muzzleFlash = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 }));
+  muzzleFlash.position.set(0, 0.02, -0.56); muzzleFlash.visible = false; weaponGroup.add(muzzleFlash);
+  muzzleLight = new THREE.PointLight(0xfacc15, 0, 8); muzzleLight.position.set(0, 0.05, -0.58); weaponGroup.add(muzzleLight);
+  equipWeapon(0, false);
+}
+
+function equipWeapon(idx, playSfx = true){
+  state.selectedWeaponIdx = clamp(idx, 0, WEAPONS.length - 1);
+  state.isReloading = false; state.reloadTimer = 0; state.inspectTimer = 0;
+  $('reload-indicator')?.classList.remove('show');
+  weaponModels.forEach((m, i) => m.visible = (i === state.selectedWeaponIdx));
+  if (!WEAPONS[state.selectedWeaponIdx].isSniper && $('sniper-scope')) $('sniper-scope').style.display = 'none';
+  if (playSfx) sound.playReload();
+  updateHUD();
+}
+
+// ==================== 9. 敵人、標靶與補血包 ====================
+function makeSlimHpBar(){
+  const g = new THREE.Group();
+  const fg = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.06), new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide }));
+  g.add(fg); g.visible = false;
+  return { group: g, fg };
+}
+
+function spawnRobot(wave){
+  const root = new THREE.Group(), maxHp = 75 + (wave - 1) * 18;
+  const skinMat = makeSkinMaterial('robot');
+  const hitMeshes = [];
+  for (const p of ROBOT_SPECS) {
+    const m = createProjectedPartMesh(p, PROJECTIONS.robot, skinMat);
+    m.userData = { isHead: !!p.isHead };
+    root.add(m); hitMeshes.push(m);
+  }
+  const hpBar = makeSlimHpBar(); hpBar.group.position.y = 2.7; root.add(hpBar.group);
+
+  let sx, sz, tries = 0;
+  do {
+    sx = (Math.random() - 0.5) * (ARENA_HALF * 1.65);
+    sz = (Math.random() - 0.5) * (ARENA_HALF * 1.65);
+    tries++;
+  } while (tries < 40 && (Math.hypot(sx - state.playerPos.x, sz - state.playerPos.z) < 12 || isSpawnInsideWall(sx, sz, 0.9)));
+
+  root.position.set(sx, 0, sz); scene.add(root);
+  const obj = {
+    type:'robot', mesh:root, hp:maxHp, maxHp, hpBar, skinMat, hitMeshes,
+    speed: 3.1 + Math.min(wave * 0.3, 2.6),
+    shootCooldown: 1.2 + Math.random() * 1.4, meleeCooldown: 0,
+    velY: 0, onGround: true, steerDir: Math.random() < 0.5 ? 1 : -1, steerTimer: 0
+  };
+  hitMeshes.forEach(m => m.userData.enemyRef = obj);
+  enemies.push(obj);
+}
+
+function spawnRangeTarget(laneIdx){
+  const zPos = [-4, -11, -18][laneIdx % 3], root = new THREE.Group();
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.35, 8), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+  stand.position.y = 0.675;
+  const outer = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.1, 20), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
+  outer.rotation.x = Math.PI / 2; outer.position.y = 1.65; outer.userData = { isHead: false };
+  const bull = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.13, 16), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+  bull.rotation.x = Math.PI / 2; bull.position.y = 1.65; bull.userData = { isHead: true };
+  root.add(stand, outer, bull);
+  const baseX = (Math.random() - 0.5) * 16;
+  root.position.set(baseX, 0, zPos); scene.add(root);
+  const obj = { type:'target', mesh:root, hp:1, maxHp:1, laneIdx, baseX, moveAmp:2.2+Math.random()*3.4, moveSpeed:1.1+Math.random()*1.4, phase:Math.random()*Math.PI*2, hitMeshes:[outer, bull] };
+  obj.hitMeshes.forEach(m => m.userData.enemyRef = obj);
+  enemies.push(obj);
+}
+
+function spawnMedkit(pos){
+  const g = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.35, 0.55), new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.6 }));
+  const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 0.1), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.38, 0.32), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  g.add(box, c1, c2); g.position.set(pos.x, 0.5, pos.z); scene.add(g);
+  pickups.push({ mesh: g, life: 16 });
+}
+
+// ==================== 10. 射擊（嚴格零穿牆遮擋＋貼牆防穿模） ====================
+function fireWeapon(){
+  const w = WEAPONS[state.selectedWeaponIdx];
+  if (state.isReloading || state.fireCooldown > 0) return;
+  if (state.ammo[state.selectedWeaponIdx] <= 0) { startReload(); return; }
+  state.inspectTimer = 0;
+  state.ammo[state.selectedWeaponIdx]--;
+  state.fireCooldown = w.fireRate;
+  state.shots++;
+
+  sound.playShoot(w.id);
+  muzzleFlash.visible = true; muzzleFlash.rotation.z = Math.random() * Math.PI;
+  muzzleLight.intensity = 3.2; muzzleFlashTimer = 0.048;
+  state.recoilZ = Math.min(state.recoilZ + w.recoilKick, 0.22);
+  state.recoilPitch = Math.min(state.recoilPitch + w.recoilPitch, 0.13);
+  state.pitch = clamp(state.pitch + w.recoilPitch * 0.45, -1.45, 1.45);
+
+  const targets = []; enemies.forEach(e => targets.push(...e.hitMeshes));
+  const mPos = new THREE.Vector3(); muzzleFlash.getWorldPosition(mPos);
+  const spread = state.isADS ? w.adsSpread : w.spread;
+  const maxRange = 120;
+  let hitAny = false, critAny = false, wallHitAny = false;
+
+  for (let p = 0; p < w.pellets; p++) {
+    // 鐵律：玩家射線一律從攝影機眼睛座標 (camera.position) 發射，從 t = 0 起算，杜絕貼牆偷射穿模
+    raycaster.setFromCamera(new THREE.Vector2((Math.random()-0.5)*spread*2, (Math.random()-0.5)*spread*2), camera);
+    const origin = raycaster.ray.origin;
+    const dir = raycaster.ray.direction;
+
+    const wallHit = raycastWalls(origin, dir, maxRange);
+    const enemyHits = raycaster.intersectObjects(targets, false);
+    const enemyHit = enemyHits.length > 0 ? enemyHits[0] : null;
+
+    let endPt = new THREE.Vector3();
+    // 唯有 !wallHit || enemyHit.distance < wallHit.dist 才判定擊中敵人！
+    if (enemyHit && (!wallHit || enemyHit.distance < wallHit.dist)) {
+      endPt.copy(enemyHit.point);
+      const e = enemyHit.object.userData.enemyRef;
+      const crit = !!enemyHit.object.userData.isHead;
+      if (e && e.hp > 0) {
+        hitAny = true; if (crit) critAny = true;
+        damageEnemy(e, crit ? w.damage * 2 : w.damage, crit, enemyHit.point);
+      }
+    } else if (wallHit) {
+      // 子彈被牆壁擋住：立刻停在牆面、產生彈孔貼花與火花灰塵
+      endPt.copy(wallHit.point);
+      wallHitAny = true;
+      spawnWallImpact(wallHit.point, wallHit.normal);
+    } else {
+      raycaster.ray.at(maxRange, endPt);
+    }
+
+    // 曳光彈線條嚴格截斷在 endPt（絕不穿牆）
+    const tracerStart = (wallHit && wallHit.dist < 0.8) ? origin.clone() : mPos.clone();
+    const line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([tracerStart, endPt]),
+      new THREE.LineBasicMaterial({ color: w.color, transparent: true, opacity: 0.72 })
+    );
+    scene.add(line);
+    tracers.push({ mesh: line, life: 0.075, maxLife: 0.075 });
+  }
+
+  if (hitAny) {
+    state.hits++;
+    if (critAny) { if (state.mode === 'survival') state.headshots++; else state.bullseyes++; }
+    showHitmarker(critAny); sound.playHit(critAny);
+  } else if (wallHitAny) {
+    sound.playWallHit();
+  }
+
+  updateHUD();
+  if (state.ammo[state.selectedWeaponIdx] === 0) {
+    setTimeout(() => { if (state.gameState === 'PLAYING' && state.ammo[state.selectedWeaponIdx] === 0) startReload(); }, 220);
+  }
+}
+
+function damageEnemy(e, dmg, crit, pos){
+  e.hp -= dmg;
+  spawnParticles(pos, crit ? 0xfacc15 : 0xef4444, 5);
+  if (e.hpBar) {
+    e.hpBar.group.visible = (e.hp > 0 && e.hp < e.maxHp);
+    const r = clamp(e.hp / e.maxHp, 0.001, 1);
+    e.hpBar.fg.scale.x = r; e.hpBar.fg.position.x = -(1 - r) * 0.475;
+  }
+  if (e.hp <= 0) {
+    spawnParticles(e.mesh.position.clone().add(new THREE.Vector3(0, 1.4, 0)), e.type === 'robot' ? 0xf97316 : 0x38bdf8, 14);
+    scene.remove(e.mesh);
+    const idx = enemies.indexOf(e); if (idx !== -1) enemies.splice(idx, 1);
+    state.kills++;
+    state.score += e.type === 'robot' ? (crit ? 150 : 100) : (crit ? 150 : 80);
+    addKillFeed(e.type === 'robot' ? '敵軍機器人' : '移動標靶', crit, WEAPONS[state.selectedWeaponIdx].shortName);
+    if (e.type === 'robot') {
+      if (Math.random() < 0.3) spawnMedkit(e.mesh.position);
+      if (enemies.length === 0) { state.wave++; startWave(state.wave); }
+    } else { spawnRangeTarget(e.laneIdx); }
+    updateHUD();
+  }
+}
+
+function spawnParticles(pos, color, n, normal = null, speedScale = 1){
+  const geo = new THREE.BoxGeometry(0.11, 0.11, 0.11), mat = new THREE.MeshBasicMaterial({ color });
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(geo, mat); m.position.copy(pos); scene.add(m);
+    const vel = new THREE.Vector3((Math.random()-0.5)*7, Math.random()*4.5+1.2, (Math.random()-0.5)*7);
+    if (normal) vel.addScaledVector(normal, speedScale);
+    particles.push({ mesh: m, vel, life: 0.38 + Math.random()*0.22 });
+  }
+}
+
+function startReload(){
+  const w = WEAPONS[state.selectedWeaponIdx];
+  if (state.isReloading || state.ammo[state.selectedWeaponIdx] === w.magSize) return;
+  state.inspectTimer = 0; state.isReloading = true; state.reloadTimer = w.reloadTime;
+  sound.playReload(); $('reload-indicator')?.classList.add('show');
+}
+
+// ==================== 11. 玩家與 AI 繞牆移動 ====================
+function updatePlayer(dt){
+  let ix = touchState.joyX + (keys.d?1:0) - (keys.a?1:0);
+  let iy = (-touchState.joyY) + (keys.w?1:0) - (keys.s?1:0);
+  const len = Math.hypot(ix, iy); if (len > 1) { ix /= len; iy /= len; }
+  const fwd = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+  const rgt = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+  const mv = new THREE.Vector3().addScaledVector(fwd, iy).addScaledVector(rgt, ix);
+  const sprint = (touchState.joySprint || keys.shift) && !state.isADS && iy > 0.3;
+  const spd = state.isADS ? 4.2 : (sprint ? 10.2 : 6.8);
+
+  let feetY = state.playerPos.y - PLAYER_HEIGHT;
+  const nx = state.playerPos.x + mv.x * spd * dt, nz = state.playerPos.z + mv.z * spd * dt;
+  if (state.mode === 'range') {
+    state.playerPos.x = clamp(nx, -7.2, 7.2); state.playerPos.z = clamp(nz, 10.2, 14.5);
+  } else {
+    const res = resolveCircleVsWalls(nx, nz, feetY, PLAYER_HEIGHT, PLAYER_RADIUS);
+    state.playerPos.x = res.x; state.playerPos.z = res.z;
+  }
+
+  if (keys.space && state.canJump) { state.playerVel.y = 7.0; state.canJump = false; }
+  state.playerVel.y -= 19.5 * dt; feetY += state.playerVel.y * dt;
+  const sup = getSupportY(state.playerPos.x, state.playerPos.z, feetY, PLAYER_RADIUS);
+  if (state.playerVel.y <= 0 && feetY <= sup) { feetY = sup; state.playerVel.y = 0; state.canJump = true; }
+  else if (feetY < 0) { feetY = 0; state.playerVel.y = 0; state.canJump = true; }
+  else state.canJump = false;
+  state.playerPos.y = feetY + PLAYER_HEIGHT;
+
+  // 輔助瞄準（只有在有視線且無牆體遮擋時才吸附）
+  if (settings.aimAssist && enemies.length > 0) {
+    const cd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    let best = null, ba = 0.085;
+    for (const e of enemies) {
+      const targetPt = e.mesh.position.clone().add(new THREE.Vector3(0, 1.65, 0));
+      if (!hasLineOfSight(state.playerPos, targetPt)) continue;
+      const to = targetPt.sub(state.playerPos).normalize();
+      const ang = cd.angleTo(to); if (ang < ba) { ba = ang; best = to; }
+    }
+    if (best) {
+      let dy = Math.atan2(-best.x, -best.z) - state.yaw;
+      while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+      state.yaw += dy * Math.min(1, dt * 6.5);
+      state.pitch = clamp(state.pitch + (Math.asin(clamp(best.y, -0.99, 0.99)) - state.pitch) * Math.min(1, dt * 6.5), -1.45, 1.45);
+    }
+  }
+
+  camera.position.copy(state.playerPos);
+  camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
+
+  const moving = len > 0.1 && state.canJump;
+  state.bobTime = moving ? state.bobTime + dt * (sprint ? 12 : 8.5) : 0;
+  state.recoilZ = THREE.MathUtils.lerp(state.recoilZ, 0, dt * 14);
+  state.recoilPitch = THREE.MathUtils.lerp(state.recoilPitch, 0, dt * 12);
+
+  const w = WEAPONS[state.selectedWeaponIdx];
+  const baseFov = window.innerHeight > window.innerWidth ? 82 : 74;
+  camera.fov = THREE.MathUtils.lerp(camera.fov, state.isADS ? w.adsFov : baseFov, dt * 14);
+  camera.updateProjectionMatrix();
+
+  const showScope = state.isADS && w.isSniper && !state.isReloading;
+  if ($('sniper-scope')) $('sniper-scope').style.display = showScope ? 'block' : 'none';
+  if ($('crosshair')) $('crosshair').style.display = showScope ? 'none' : 'block';
+  weaponGroup.visible = !showScope;
+
+  if (state.inspectTimer > 0) state.inspectTimer = Math.max(0, state.inspectTimer - dt);
+  const insp = state.inspectTimer > 0 && !state.isADS && !state.isReloading;
+  const tx = insp ? 0.0 : (state.isADS ? 0 : 0.24) + (moving ? Math.cos(state.bobTime) * 0.012 : 0);
+  const ty = insp ? (-0.05 + Math.sin(simElapsed * 2.6) * 0.014) : (state.isReloading ? -0.42 : (state.isADS ? -0.15 : -0.22)) - (moving ? Math.abs(Math.sin(state.bobTime)) * 0.013 : 0);
+  const tz = (insp ? -0.42 : -0.45) + state.recoilZ;
+  const rx = insp ? 0 : (state.isReloading ? -0.55 : state.recoilPitch);
+  const ry = insp ? 1.50 : 0;
+
+  weaponGroup.position.x = THREE.MathUtils.lerp(weaponGroup.position.x, tx, dt * 12);
+  weaponGroup.position.y = THREE.MathUtils.lerp(weaponGroup.position.y, ty, dt * 12);
+  weaponGroup.position.z = THREE.MathUtils.lerp(weaponGroup.position.z, tz, dt * 12);
+  weaponGroup.rotation.x = THREE.MathUtils.lerp(weaponGroup.rotation.x, rx, dt * 12);
+  weaponGroup.rotation.y = THREE.MathUtils.lerp(weaponGroup.rotation.y, ry, dt * 12);
+  weaponGroup.rotation.z = 0;
+
+  // 自動開火（嚴格檢查視線是否被牆擋住，絕不對著牆壁亂開槍）
+  if (settings.autoFire && !state.isReloading && state.fireCooldown <= 0 && enemies.length > 0) {
+    const meshes = []; enemies.forEach(e => meshes.push(...e.hitMeshes));
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    const eHits = raycaster.intersectObjects(meshes, false);
+    if (eHits.length > 0) {
+      const wHit = raycastWalls(raycaster.ray.origin, raycaster.ray.direction, eHits[0].distance);
+      if (!wHit || eHits[0].distance < wHit.dist) fireWeapon();
+    }
+  }
+}
+
+function updateEntities(dt){
+  const t = simElapsed;
+  const pTorso = new THREE.Vector3(state.playerPos.x, state.playerPos.y - 0.55, state.playerPos.z);
+
+  for (const e of enemies) {
+    if (e.hpBar && e.hpBar.group.visible) e.hpBar.group.lookAt(camera.position);
+
+    if (e.type === 'robot') {
+      e.meleeCooldown = Math.max(0, e.meleeCooldown - dt);
+      e.steerTimer = Math.max(0, e.steerTimer - dt);
+
+      const toP = new THREE.Vector3().subVectors(state.playerPos, e.mesh.position); toP.y = 0;
+      const dist = toP.length();
+      const baseDir = dist > 0.001 ? toP.clone().divideScalar(dist) : new THREE.Vector3(0, 0, 1);
+      const enemyEye = e.mesh.position.clone().add(new THREE.Vector3(0, 1.55, 0));
+      const canSeePlayer = hasLineOfSight(enemyEye, pTorso);
+
+      e.mesh.lookAt(state.playerPos.x, e.mesh.position.y, state.playerPos.z);
+
+      // 移動與左右探測射線 (feeler rays ±45° / ±80°) 自動繞牆追擊
+      if (dist > 7.5 || !canSeePlayer) {
+        let moveDir = baseDir.clone();
+        const frontBlocked = raycastWalls(enemyEye, baseDir, 2.2);
+        if (frontBlocked || !canSeePlayer) {
+          const angles = [0.78 * e.steerDir, -0.78 * e.steerDir, 1.4 * e.steerDir, -1.4 * e.steerDir];
+          for (const ang of angles) {
+            const c = Math.cos(ang), s = Math.sin(ang);
+            const testDir = new THREE.Vector3(baseDir.x * c - baseDir.z * s, 0, baseDir.x * s + baseDir.z * c);
+            if (!raycastWalls(enemyEye, testDir, 2.6)) {
+              moveDir = testDir;
+              break;
+            }
+          }
+        }
+        const tryX = e.mesh.position.x + moveDir.x * e.speed * dt;
+        const tryZ = e.mesh.position.z + moveDir.z * e.speed * dt;
+        const res = resolveCircleVsWalls(tryX, tryZ, e.mesh.position.y, 2.2, ENEMY_RADIUS);
+        if (res.collided && e.steerTimer <= 0) {
+          e.steerDir *= -1;
+          e.steerTimer = 0.65;
+        }
+        e.mesh.position.x = res.x; e.mesh.position.z = res.z;
+      }
+
+      e.velY -= 19.5 * dt; e.mesh.position.y += e.velY * dt;
+      const sup = getSupportY(e.mesh.position.x, e.mesh.position.z, e.mesh.position.y, ENEMY_RADIUS);
+      if (e.velY <= 0 && e.mesh.position.y <= sup) { e.mesh.position.y = sup; e.velY = 0; e.onGround = true; }
+      else if (e.mesh.position.y < 0) { e.mesh.position.y = 0; e.velY = 0; e.onGround = true; }
+
+      if (dist < 1.25 && canSeePlayer && e.meleeCooldown <= 0) { e.meleeCooldown = 1.0; damagePlayer(10); }
+
+      // 敵人開火鐵律：必須有完整視線 (hasLineOfSight) 才開槍，否則立刻停火並繞牆！
+      e.shootCooldown -= dt;
+      if (e.shootCooldown <= 0 && dist < 36 && canSeePlayer) {
+        e.shootCooldown = Math.max(0.95, 2.2 - state.wave * 0.12) + Math.random() * 0.7;
+        sound.playEnemyShoot();
+        const dir = new THREE.Vector3().subVectors(pTorso, enemyEye).normalize();
+        dir.x += (Math.random()-0.5)*0.05; dir.y += (Math.random()-0.5)*0.03; dir.z += (Math.random()-0.5)*0.05; dir.normalize();
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff2a55 }));
+        orb.position.copy(enemyEye); scene.add(orb);
+        enemyProjectiles.push({ mesh: orb, vel: dir.multiplyScalar(22), life: 3.0 });
+      }
+    } else {
+      e.mesh.position.x = clamp(e.baseX + Math.sin(t * e.moveSpeed + e.phase) * e.moveAmp, -13, 13);
+    }
+  }
+
+  // 敵人高速彈丸每幀從 prevPos 到 nextPos 做線段掃描 (防止 tunneling 穿牆)
+  for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
+    const p = enemyProjectiles[i];
+    const prevPos = p.mesh.position.clone();
+    const stepVec = p.vel.clone().multiplyScalar(dt);
+    const stepDist = stepVec.length();
+
+    if (stepDist > 1e-5) {
+      const stepDir = stepVec.clone().divideScalar(stepDist);
+      const wallHit = raycastWalls(prevPos, stepDir, stepDist + 0.12);
+      if (wallHit) {
+        // 撞牆立刻停下、生成彈孔貼花與火花，對玩家造成 0 傷害
+        spawnWallImpact(wallHit.point, wallHit.normal);
+        scene.remove(p.mesh); enemyProjectiles.splice(i, 1);
+        continue;
+      }
+    }
+
+    p.mesh.position.add(stepVec);
+    p.life -= dt;
+
+    if (Math.hypot(p.mesh.position.x - state.playerPos.x, p.mesh.position.z - state.playerPos.z) < 0.65 && Math.abs(p.mesh.position.y - (state.playerPos.y - 0.8)) < 1.1) {
+      damagePlayer(12); scene.remove(p.mesh); enemyProjectiles.splice(i, 1); continue;
+    }
+    if (p.life <= 0 || p.mesh.position.y <= 0.15) { scene.remove(p.mesh); enemyProjectiles.splice(i, 1); }
+  }
+
+  for (let i = tracers.length - 1; i >= 0; i--) {
+    const tr = tracers[i]; tr.life -= dt; tr.mesh.material.opacity = Math.max(0, tr.life / tr.maxLife);
+    if (tr.life <= 0) { scene.remove(tr.mesh); tracers.splice(i, 1); }
+  }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i]; p.vel.y -= 16 * dt; p.mesh.position.addScaledVector(p.vel, dt); p.life -= dt;
+    if (p.life <= 0 || p.mesh.position.y < 0.05) { scene.remove(p.mesh); particles.splice(i, 1); }
+  }
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    const pk = pickups[i]; pk.mesh.rotation.y += 2.2 * dt; pk.mesh.position.y = 0.5 + Math.sin(t * 4) * 0.12; pk.life -= dt;
+    if (Math.hypot(pk.mesh.position.x - state.playerPos.x, pk.mesh.position.z - state.playerPos.z) < 1.3 && state.hp < state.maxHp) {
+      state.hp = Math.min(state.maxHp, state.hp + 30);
+      sound.playHeal(); flashVignette('heal-vignette'); updateHUD();
+      scene.remove(pk.mesh); pickups.splice(i, 1); continue;
+    }
+    if (pk.life <= 0) { scene.remove(pk.mesh); pickups.splice(i, 1); }
+  }
+}
+
+function damagePlayer(dmg){
+  if (state.gameState !== 'PLAYING' || state.mode === 'range') return;
+  state.hp = Math.max(0, state.hp - dmg);
+  sound.playPlayerHit(); flashVignette('damage-vignette'); updateHUD();
+  if (state.hp <= 0) endGame('陣亡結算');
+}
+
+// ==================== 12. 狀態機、HUD 與視覺回饋 ====================
+function syncHudTopOffset(){
+  const ht = document.querySelector('.hud-top');
+  if (ht) {
+    const r = ht.getBoundingClientRect();
+    if (r.height > 0) document.documentElement.style.setProperty('--hud-top-bottom', Math.ceil(r.bottom) + 'px');
+  }
+}
+function syncViewport(){
+  if (renderer && camera) {
+    const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  syncHudTopOffset();
+}
+function getOrient(){ return window.innerWidth >= window.innerHeight ? 'L' : 'P'; }
+
+function applyGameState(next){
+  state.gameState = next;
+  $('menu-modal')?.classList.toggle('open', next === 'MENU');
+  $('paint-modal')?.classList.toggle('open', next === 'PAINT');
+  $('pause-modal')?.classList.toggle('open', next === 'PAUSED');
+  $('settings-modal')?.classList.toggle('open', next === 'SETTINGS');
+  $('gameover-modal')?.classList.toggle('open', next === 'RESULT');
+
+  const playing = next === 'PLAYING';
+  if ($('hud')) $('hud').style.display = playing ? 'block' : 'none';
+  if ($('look-layer')) $('look-layer').style.display = playing ? 'block' : 'none';
+  if (playing) {
+    lastFrameTime = performance.now(); playOrient = getOrient();
+    syncHudTopOffset(); requestAnimationFrame(syncHudTopOffset);
+  } else {
+    resetInputs();
+    if ($('crosshair')) $('crosshair').style.display = 'none';
+    if ($('sniper-scope')) $('sniper-scope').style.display = 'none';
+    if (document.pointerLockElement) { try { document.exitPointerLock(); } catch(_){} }
+  }
+  if (next === 'MENU') renderMenuStats();
+}
+
+function pauseGame(reason = '手動暫停', isAuto = false){
+  if (state.gameState !== 'PLAYING') return;
+  if (isAuto) autoPauseGuardUntil = performance.now() + 400;
+  if ($('pause-reason')) $('pause-reason').textContent = reason;
+  applyGameState('PAUSED');
+}
+
+function startWave(num){
+  const cnt = 3 + num * 2;
+  for (let i = 0; i < cnt; i++) spawnRobot(num);
+  const b = $('wave-banner');
+  if (b) { b.textContent = `第 ${num} 波敵軍來襲！（共 ${cnt} 名）`; b.style.opacity = '1'; setTimeout(() => b.style.opacity = '0', 2300); }
+  updateHUD();
+}
+
+function startGame(mode){
+  sound.unlock(); if (!threeReady) return;
+  state.mode = mode;
+  enemies.forEach(e => scene.remove(e.mesh)); enemies.length = 0;
+  enemyProjectiles.forEach(p => scene.remove(p.mesh)); enemyProjectiles.length = 0;
+  pickups.forEach(p => scene.remove(p.mesh)); pickups.length = 0;
+  bulletDecals.forEach(d => scene.remove(d)); bulletDecals.length = 0;
+  arenaGroup.visible = mode === 'survival'; rangeGroup.visible = mode === 'range';
+
+  state.hp = state.maxHp; state.playerPos.set(0, PLAYER_HEIGHT, mode === 'range' ? 12 : 16);
+  state.playerVel.set(0, 0, 0); state.yaw = 0; state.pitch = 0;
+  state.score = 0; state.wave = 1; state.rangeTimeLeft = 60;
+  state.kills = state.shots = state.hits = state.headshots = state.bullseyes = 0;
+  state.ammo = WEAPONS.map(w => w.magSize); state.isReloading = state.isADS = false; state.inspectTimer = 0;
+  if ($('kill-feed')) $('kill-feed').innerHTML = '';
+  equipWeapon(state.selectedWeaponIdx, false);
+  if (mode === 'survival') startWave(1); else for (let i = 0; i < 6; i++) spawnRangeTarget(i);
+  simElapsed = 0;
+  applyGameState('PLAYING');
+  updateHUD();
+}
+
+function endGame(title){
+  const grid = $('gameover-grid'); let isRec = false;
+  if (state.mode === 'survival') {
+    const r = StatsManager.recordSurvival({ wave:state.wave, score:state.score, shots:state.shots, hits:state.hits, headshots:state.headshots });
+    isRec = r.isRecord;
+    if (grid) grid.innerHTML = [
+      tileHTML({ label:'波次', val:`${state.wave}`, badge:r.newRec.wave?'新紀錄':'', cls:'v-wave', rec:r.newRec.wave, res:true }),
+      tileHTML({ label:'分數', val:state.score.toLocaleString('en-US'), badge:r.newRec.score?'新紀錄':'', cls:'v-score', rec:r.newRec.score, res:true }),
+      tileHTML({ label:'命中率', val:`${Math.round(r.acc)}%`, badge:r.newRec.acc?'新紀錄':'', cls:'v-acc', rec:r.newRec.acc, res:true }),
+      tileHTML({ label:'爆頭率', val:`${Math.round(r.hs)}%`, badge:r.newRec.hs?'新紀錄':'', cls:'v-hs', rec:r.newRec.hs, res:true })
+    ].join('');
+  } else {
+    const r = StatsManager.recordRange({ score:state.score, shots:state.shots, hits:state.hits, bullseyes:state.bullseyes });
+    isRec = r.isRecord;
+    if (grid) grid.innerHTML = [
+      tileHTML({ label:'總分數', val:state.score.toLocaleString('en-US'), badge:r.newRec.score?'新紀錄':'', cls:'v-score', hero:true, rec:r.newRec.score, res:true }),
+      tileHTML({ label:'命中率', val:`${Math.round(r.acc)}%`, badge:r.newRec.acc?'新紀錄':'', cls:'v-acc', rec:r.newRec.acc, res:true }),
+      tileHTML({ label:'紅心率', val:`${Math.round(r.bull)}%`, badge:r.newRec.bull?'新紀錄':'', cls:'v-bull', rec:r.newRec.bull, res:true })
+    ].join('');
+  }
+  if ($('gameover-title')) $('gameover-title').textContent = title;
+  $('gameover-record-badge')?.classList.toggle('hidden', !isRec);
+  applyGameState('RESULT');
+}
+
+function updateHUD(){
+  const w = WEAPONS[state.selectedWeaponIdx], isR = state.mode === 'range';
+  const acc = state.shots > 0 ? Math.round(clamp((state.hits / state.shots) * 100, 0, 100)) : 0;
+  if ($('hud-hp-wrap')) $('hud-hp-wrap').style.display = isR ? 'none' : 'flex';
+  if ($('hud-hp-text')) $('hud-hp-text').textContent = state.hp;
+  if ($('hud-hp-bar')) $('hud-hp-bar').style.width = `${(state.hp / state.maxHp) * 100}%`;
+  if ($('hud-wave-or-time')) $('hud-wave-or-time').textContent = isR ? `${Math.ceil(state.rangeTimeLeft)} 秒` : `第 ${state.wave} 波`;
+  if ($('hud-score')) $('hud-score').textContent = state.score.toLocaleString('en-US');
+  if ($('hud-acc')) $('hud-acc').textContent = `${acc}%`;
+  if ($('hud-enemy-label')) $('hud-enemy-label').textContent = isR ? '擊破' : '敵人';
+  if ($('hud-enemies')) $('hud-enemies').textContent = isR ? state.kills : enemies.length;
+  if ($('hud-ammo-inline')) $('hud-ammo-inline').textContent = `${state.ammo[state.selectedWeaponIdx]}/${w.magSize}`;
+
+  const slots = $('hud-weapon-slots');
+  if (slots) {
+    slots.innerHTML = WEAPONS.map((wp, i) => `<button type="button" data-slot="${i}" class="wslot-btn${i===state.selectedWeaponIdx?' active':''}"><span>${wp.shortName}</span><span style="font-size:9px;opacity:.75">${state.ammo[i]}/${wp.magSize}</span></button>`).join('');
+    slots.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault(); sound.unlock(); equipWeapon(parseInt(b.dataset.slot, 10), true);
+    }));
+  }
+  syncHudTopOffset();
+}
+
+function syncSettingsUI(){
+  const ha = $('btn-hud-autofire');
+  if (ha) { ha.textContent = settings.autoFire ? 'AUTO:開' : 'AUTO:關'; ha.className = 'hud-btn ' + (settings.autoFire ? 'btn-emerald' : 'btn-slate'); }
+  if ($('set-sens-slider')) $('set-sens-slider').value = settings.sensitivity;
+  if ($('set-sens-val')) $('set-sens-val').textContent = settings.sensitivity.toFixed(1);
+  $('set-aimassist')?.classList.toggle('on', settings.aimAssist);
+  $('set-autofire')?.classList.toggle('on', settings.autoFire);
+  $('set-inverty')?.classList.toggle('on', settings.invertY);
+  $('set-sound')?.classList.toggle('on', settings.soundOn);
+  if ($('set-vol-slider')) $('set-vol-slider').value = settings.volume;
+  if ($('set-vol-val')) $('set-vol-val').textContent = `${settings.volume}%`;
+}
+
+function showHitmarker(crit){
+  const hm = $('hitmarker'); if (!hm) return;
+  const svg = hm.querySelector('svg'); if (svg) svg.style.stroke = crit ? '#ef4444' : '#ffffff';
+  hm.classList.add('active'); clearTimeout(hm._t); hm._t = setTimeout(() => hm.classList.remove('active'), 120);
+}
+function flashVignette(id){
+  const el = $(id); if (!el) return;
+  el.style.opacity = '1'; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = '0', 200);
+}
+function addKillFeed(name, crit, wShort){
+  const f = $('kill-feed'); if (!f) return;
+  const d = document.createElement('div'); d.className = 'panel kf-item';
+  d.innerHTML = `<span style="color:#38bdf8">[${wShort}]</span><span>${name}</span>${crit?`<span style="padding:1px 5px;border-radius:4px;background:rgba(244,63,94,.28);color:#fb7185;font-size:9px">${state.mode==='survival'?'爆頭':'紅心'}</span>`:''}`;
+  f.prepend(d); if (f.children.length > 3) f.lastChild.remove();
+  setTimeout(() => d.remove(), 2500);
+}
+
+function toggleFullscreen(){
+  try {
+    const doc = document, el = doc.documentElement;
+    if (!(doc.fullscreenElement || doc.webkitFullscreenElement)) (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el);
+    else (doc.exitFullscreen || doc.webkitExitFullscreen)?.call(doc);
+  } catch(_){}
+}
+
+// ==================== 13. 事件綁定與主迴圈 ====================
+function bindEvents(){
+  $('btn-start-survival')?.addEventListener('click', () => startGame('survival'));
+  $('btn-start-range')?.addEventListener('click', () => startGame('range'));
+  $('btn-menu-paint')?.addEventListener('click', () => applyGameState('PAINT'));
+  $('btn-menu-fullscreen')?.addEventListener('click', toggleFullscreen);
+  $('btn-menu-settings')?.addEventListener('click', () => { state.prevBeforeSettings = state.gameState; applyGameState('SETTINGS'); });
+
+  $('btn-pause-resume')?.addEventListener('click', () => { if (performance.now() >= autoPauseGuardUntil) applyGameState('PLAYING'); });
+  $('btn-pause-restart')?.addEventListener('click', () => { if (performance.now() >= autoPauseGuardUntil) startGame(state.mode); });
+  $('btn-pause-menu')?.addEventListener('click', () => { if (performance.now() >= autoPauseGuardUntil) applyGameState('MENU'); });
+
+  $('btn-gameover-retry')?.addEventListener('click', () => startGame(state.mode));
+  $('btn-gameover-menu')?.addEventListener('click', () => applyGameState('MENU'));
+  $('btn-settings-x')?.addEventListener('click', () => applyGameState(state.prevBeforeSettings || 'MENU'));
+  $('btn-settings-done')?.addEventListener('click', () => applyGameState(state.prevBeforeSettings || 'MENU'));
+
+  $('set-sens-slider')?.addEventListener('input', e => { settings.sensitivity = parseFloat(e.target.value); saveSettings(); syncSettingsUI(); });
+  $('set-aimassist')?.addEventListener('click', () => { settings.aimAssist = !settings.aimAssist; saveSettings(); syncSettingsUI(); });
+  $('set-autofire')?.addEventListener('click', () => { settings.autoFire = !settings.autoFire; saveSettings(); syncSettingsUI(); });
+  $('set-inverty')?.addEventListener('click', () => { settings.invertY = !settings.invertY; saveSettings(); syncSettingsUI(); });
+  $('set-sound')?.addEventListener('click', () => { settings.soundOn = !settings.soundOn; saveSettings(); syncSettingsUI(); });
+  $('set-vol-slider')?.addEventListener('input', e => { settings.volume = parseInt(e.target.value, 10); saveSettings(); syncSettingsUI(); });
+
+  let clrOk = false, clrT = null;
+  $('btn-clear-stats')?.addEventListener('click', () => {
+    const b = $('btn-clear-stats');
+    if (!clrOk) {
+      clrOk = true; b.textContent = '再次點擊確認清除';
+      clrT = setTimeout(() => { clrOk = false; b.textContent = '清除所有戰績紀錄'; }, 3000);
+    } else {
+      clearTimeout(clrT); clrOk = false; StatsManager.clear(); renderMenuStats();
+      b.textContent = '已清除所有戰績 ✓';
+      setTimeout(() => b.textContent = '清除所有戰績紀錄', 1600);
+    }
+  });
+
+  $('btn-hud-autofire')?.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); settings.autoFire = !settings.autoFire; saveSettings(); syncSettingsUI(); });
+  $('btn-hud-fullscreen')?.addEventListener('click', e => { e.stopPropagation(); toggleFullscreen(); });
+  $('btn-hud-settings')?.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); state.prevBeforeSettings = state.gameState; applyGameState('SETTINGS'); });
+  $('btn-hud-pause')?.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); pauseGame('手動暫停'); });
+
+  const onResize = () => {
+    if (state.gameState === 'PLAYING' && playOrient && getOrient() !== playOrient) pauseGame('螢幕方向切換，自動暫停', true);
+    syncViewport();
+  };
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', onResize);
+  if (window.ResizeObserver) {
+    const ht = document.querySelector('.hud-top');
+    if (ht) new ResizeObserver(syncHudTopOffset).observe(ht);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame('已切換分頁，自動暫停', true); else lastFrameTime = performance.now(); });
+  window.addEventListener('blur', () => pauseGame('視窗失焦，自動暫停', true));
+
+  // 虛擬搖桿
+  const jz = $('joystick-zone'), jk = $('joystick-knob');
+  if (jz && jk) {
+    const updJ = (cx, cy) => {
+      const r = jz.getBoundingClientRect(), mx = r.width * 0.38;
+      let dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy); if (d > mx) { dx = (dx/d)*mx; dy = (dy/d)*mx; }
+      touchState.joyX = dx / mx; touchState.joyY = dy / mx;
+      touchState.joySprint = (d > mx * 0.88 && touchState.joyY < -0.5);
+      jk.style.transform = `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
+      $('sprint-badge')?.classList.toggle('hidden', !touchState.joySprint);
+    };
+    jz.addEventListener('pointerdown', e => { if (touchState.joyId !== null) return; e.stopPropagation(); e.preventDefault(); sound.unlock(); touchState.joyId = e.pointerId; try{jz.setPointerCapture(e.pointerId);}catch(_){} updJ(e.clientX, e.clientY); });
+    jz.addEventListener('pointermove', e => { if (e.pointerId !== touchState.joyId) return; e.preventDefault(); updJ(e.clientX, e.clientY); });
+    const endJ = e => { if (e.pointerId !== touchState.joyId) return; touchState.joyId = null; touchState.joyX = touchState.joyY = 0; touchState.joySprint = false; jk.style.transform = 'translate(-50%,-50%)'; $('sprint-badge')?.classList.add('hidden'); };
+    jz.addEventListener('pointerup', endJ); jz.addEventListener('pointercancel', endJ);
+  }
+
+  // 視角轉向（觸控拖曳＋電腦滑鼠鎖定 Pointer Lock）
+  const applyLook = (dx, dy) => {
+    const mult = state.isADS ? (WEAPONS[state.selectedWeaponIdx].isSniper ? 0.35 : 0.7) : 1.0;
+    const f = 0.0042 * settings.sensitivity * mult;
+    state.yaw -= dx * f;
+    state.pitch = clamp(state.pitch + (settings.invertY ? dy : -dy) * f, -1.45, 1.45);
+  };
+  const ll = $('look-layer');
+  if (ll) {
+    ll.addEventListener('pointerdown', e => {
+      sound.unlock();
+      if (e.pointerType === 'mouse' && state.gameState === 'PLAYING') {
+        if (document.pointerLockElement !== ll) { try { ll.requestPointerLock(); } catch(_){} }
+        if (e.button === 0) { touchState.fireDown = true; fireWeapon(); }
+        else if (e.button === 2) { state.isADS = !state.isADS; if (state.isADS) state.inspectTimer = 0; $('btn-ads')?.classList.toggle('active', state.isADS); }
+        return;
+      }
+      if (touchState.lookId !== null) return;
+      touchState.lookId = e.pointerId; touchState.lookX = e.clientX; touchState.lookY = e.clientY;
+      try { ll.setPointerCapture(e.pointerId); } catch(_){}
+    });
+    ll.addEventListener('pointermove', e => {
+      if (e.pointerType === 'mouse' && document.pointerLockElement === ll && state.gameState === 'PLAYING') {
+        applyLook(e.movementX || 0, e.movementY || 0); return;
+      }
+      if (e.pointerId !== touchState.lookId) return;
+      applyLook(e.clientX - touchState.lookX, e.clientY - touchState.lookY);
+      touchState.lookX = e.clientX; touchState.lookY = e.clientY;
+    });
+    const endL = e => {
+      if (e.pointerType === 'mouse' && e.button === 0) touchState.fireDown = false;
+      if (e.pointerId === touchState.lookId) touchState.lookId = null;
+    };
+    ll.addEventListener('pointerup', endL); ll.addEventListener('pointercancel', endL);
+    ll.addEventListener('contextmenu', e => e.preventDefault());
+  }
+
+  const fb = $('btn-fire');
+  if (fb) {
+    fb.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); sound.unlock(); touchState.fireId = e.pointerId; touchState.fireDown = true; touchState.fireX = e.clientX; touchState.fireY = e.clientY; fb.classList.add('active'); try{fb.setPointerCapture(e.pointerId);}catch(_){} fireWeapon(); });
+    fb.addEventListener('pointermove', e => { if (e.pointerId !== touchState.fireId) return; applyLook(e.clientX - touchState.fireX, e.clientY - touchState.fireY); touchState.fireX = e.clientX; touchState.fireY = e.clientY; });
+    const endF = e => { if (e.pointerId !== touchState.fireId) return; touchState.fireId = null; touchState.fireDown = false; fb.classList.remove('active'); };
+    fb.addEventListener('pointerup', endF); fb.addEventListener('pointercancel', endF);
+  }
+
+  $('btn-inspect')?.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (state.gameState === 'PLAYING') state.inspectTimer = state.inspectTimer > 0 ? 0 : 3.5; });
+  $('btn-ads')?.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); state.isADS = !state.isADS; if (state.isADS) state.inspectTimer = 0; e.currentTarget.classList.toggle('active', state.isADS); });
+  $('btn-reload')?.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); startReload(); });
+  $('btn-jump')?.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (state.canJump) { state.playerVel.y = 7.0; state.canJump = false; } });
+
+  window.addEventListener('wheel', e => {
+    if (state.gameState !== 'PLAYING') return;
+    const dir = e.deltaY > 0 ? 1 : -1;
+    equipWeapon((state.selectedWeaponIdx + dir + WEAPONS.length) % WEAPONS.length, true);
+  }, { passive: true });
+
+  window.addEventListener('keydown', e => {
+    if (e.code==='KeyW') keys.w=true; if (e.code==='KeyS') keys.s=true; if (e.code==='KeyA') keys.a=true; if (e.code==='KeyD') keys.d=true;
+    if (e.code==='ShiftLeft') keys.shift=true; if (e.code==='Space') keys.space=true;
+    if (state.gameState === 'PLAYING') {
+      if (e.code==='KeyR') startReload();
+      if (e.code==='KeyF') state.inspectTimer = state.inspectTimer > 0 ? 0 : 3.5;
+      if (e.code==='Digit1') equipWeapon(0, true); if (e.code==='Digit2') equipWeapon(1, true);
+      if (e.code==='Digit3') equipWeapon(2, true); if (e.code==='Digit4') equipWeapon(3, true);
+      if (e.code==='Escape' || e.code==='KeyP') pauseGame('手動暫停');
+    } else if (state.gameState === 'PAUSED' && (e.code==='Escape' || e.code==='KeyP')) {
+      applyGameState('PLAYING');
+    }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.code==='KeyW') keys.w=false; if (e.code==='KeyS') keys.s=false; if (e.code==='KeyA') keys.a=false; if (e.code==='KeyD') keys.d=false;
+    if (e.code==='ShiftLeft') keys.shift=false; if (e.code==='Space') keys.space=false;
+  });
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  try {
+    const now = performance.now();
+    const dt = Math.min(Math.max((now - lastFrameTime) / 1000, 0), 0.05);
+    lastFrameTime = now;
+
+    if (state.gameState === 'PLAYING') {
+      simElapsed += dt;
+      if (state.fireCooldown > 0) state.fireCooldown -= dt;
+      if (touchState.fireDown && WEAPONS[state.selectedWeaponIdx].auto) fireWeapon();
+      if (muzzleFlashTimer > 0) { muzzleFlashTimer -= dt; if (muzzleFlashTimer <= 0) { muzzleFlash.visible = false; muzzleLight.intensity = 0; } }
+      if (state.isReloading) {
+        const w = WEAPONS[state.selectedWeaponIdx];
+        state.reloadTimer -= dt;
+        if ($('reload-bar')) $('reload-bar').style.width = `${clamp(((w.reloadTime - state.reloadTimer) / w.reloadTime) * 100, 0, 100)}%`;
+        if (state.reloadTimer <= 0) { state.isReloading = false; state.ammo[state.selectedWeaponIdx] = w.magSize; $('reload-indicator')?.classList.remove('show'); updateHUD(); }
+      }
+      if (state.mode === 'range') {
+        state.rangeTimeLeft -= dt;
+        if ($('hud-wave-or-time')) $('hud-wave-or-time').textContent = `${Math.max(0, Math.ceil(state.rangeTimeLeft))} 秒`;
+        if (state.rangeTimeLeft <= 0) endGame('靶場訓練完成');
+      }
+      updatePlayer(dt);
+      updateEntities(dt);
+    } else if (state.gameState === 'MENU' || state.gameState === 'PAINT') {
+      const t = now * 0.0002;
+      camera.position.set(Math.sin(t) * 20, 9.5, Math.cos(t) * 20);
+      camera.lookAt(0, 1.5, 0);
+    }
+    renderer.render(scene, camera);
+  } catch(_){}
+}
+
+// ==================== 14. 安全啟動入口 ====================
+function initApp(){
+  renderMenuStats();
+  syncSettingsUI();
+  PaintWorkshop.init();
+  bindEvents();
+  loadThree(0);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initApp);
+else initApp();
+
+})();
+</script>
+</body>
+</html>
